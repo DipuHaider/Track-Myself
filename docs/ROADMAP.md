@@ -77,11 +77,10 @@ contained addition.
 
 Manifest + service worker for offline viewing of the application list.
 
-## 10. Browser extension coverage
+## 10. Browser extension coverage (done in 1.3.0, December 2026)
 
-The scraper matches `linkedin.com` and `indeed.com` hosts only; country domains
-(`de.indeed.com`, `indeed.co.uk`) and LinkedIn regional subdomains are not recognised. Any change
-needs a Web Store resubmission.
+Every LinkedIn, Indeed and XING subdomain is now recognised (`de.linkedin.com`, `de.indeed.com`,
+`uk.indeed.com`); Indeed links keep their country host. Needs the Web Store resubmission.
 
 ## 10b. Job hunt follow-ups
 

@@ -3,7 +3,9 @@ import JobLead from "@/models/JobLead";
 import CVFile from "@/models/CVFile";
 import { historyActor, updateApplication } from "@/lib/applicationHistory";
 import { SUBMISSION_METHODS, SUBMITTED_STATUS } from "@/constants/applicationStatus";
-import { OPEN_LEAD_STATUSES, LEAD_STATUSES, type LeadStatus } from "@/lib/jobs/constants";
+import {
+  LEAD_SOURCES, LEAD_STATUSES, OPEN_LEAD_STATUSES, POSTING_LANGUAGES, type LeadStatus, type PostingLanguage,
+} from "@/lib/jobs/constants";
 import { TARGET_PLATFORMS, targetPlatformFor, type JobHuntSettings, type TargetPlatform } from "@/lib/jobs/settings";
 import { parsePage, envelope } from "@/lib/pagination";
 import { emitSubmitted } from "@/lib/jobs/events";
@@ -29,7 +31,12 @@ export type LeadView = {
   remote: boolean;
   fitScore: number | null;
   fitMode: string;
+  fitBreakdown: { key: string; points: number; max: number; note: string }[];
+  fitMatched: string[];
   fitGaps: { requirement: string; level?: string; verdict?: string; question: string; answer: string }[];
+  language: string;
+  seniority: string;
+  miigUrl: string;
   status: LeadStatus;
   statusChangedAt: string | null;
   applicationId: string | null;
@@ -68,6 +75,16 @@ export function leadView(raw: Raw, withDescription = false): LeadView {
     remote: raw.remote === true,
     fitScore: typeof raw.fitScore === "number" ? raw.fitScore : null,
     fitMode: str(raw.fitMode),
+    fitBreakdown: ((raw.fitBreakdown as Record<string, unknown>[] | undefined) ?? []).map((c) => ({
+      key: str(c.key),
+      points: typeof c.points === "number" ? c.points : 0,
+      max: typeof c.max === "number" ? c.max : 0,
+      note: str(c.note),
+    })),
+    fitMatched: ((raw.fitMatched as unknown[] | undefined) ?? []).filter((t): t is string => typeof t === "string"),
+    language: str(raw.language),
+    seniority: str(raw.seniority),
+    miigUrl: str(raw.miigUrl),
     fitGaps: ((raw.fitGaps as Record<string, unknown>[] | undefined) ?? []).map((g) => ({
       requirement: str(g.requirement),
       level: str(g.level) || undefined,
@@ -98,22 +115,38 @@ export function leadView(raw: Raw, withDescription = false): LeadView {
 
 export const LIST_PROJECTION = { description: 0, ingestKey: 0, "prepared.letter": 0 };
 
+export const LEAD_VIEWS = ["today", "week"] as const;
+export type LeadViewWindow = (typeof LEAD_VIEWS)[number];
+
 export type LeadListQuery = {
   status: string;
   platform: string;
   q: string;
   sort: "fit" | "new" | "deadline";
   minFit: number;
+  seen: LeadViewWindow | "";
+  postedDays: number;
+  remote: boolean;
+  language: PostingLanguage | "";
+  source: string;
 };
 
 export function parseLeadQuery(params: URLSearchParams): LeadListQuery {
   const sort = params.get("sort");
+  const seen = params.get("seen") ?? "";
+  const language = params.get("language") ?? "";
+  const source = params.get("source") ?? "";
   return {
     status: params.get("status") ?? "open",
     platform: params.get("platform") ?? "",
     q: (params.get("q") ?? "").trim().slice(0, 100),
     sort: sort === "new" || sort === "deadline" ? sort : "fit",
     minFit: Math.max(0, Math.min(100, Number(params.get("minFit")) || 0)),
+    seen: (LEAD_VIEWS as readonly string[]).includes(seen) ? (seen as LeadViewWindow) : "",
+    postedDays: Math.max(0, Math.min(60, Math.round(Number(params.get("posted")) || 0))),
+    remote: params.get("remote") === "1",
+    language: (POSTING_LANGUAGES as readonly string[]).includes(language) ? (language as PostingLanguage) : "",
+    source: source === "miig" || (LEAD_SOURCES as readonly string[]).includes(source) ? source : "",
   };
 }
 
@@ -128,12 +161,22 @@ const PLATFORM_FILTER: Record<TargetPlatform, Record<string, unknown>> = {
   other: { platform: { $nin: ["LinkedIn", "Xing", "StepStone"] } },
 };
 
-export function leadFilter(userId: string, q: LeadListQuery): Record<string, unknown> {
+/* "New today" and "This week" count from when the job first reached the inbox
+   (a rolling 24 hours / 7 days, so they do not depend on a time zone); "posted
+   within" counts from the posting's own date, which some sources lack. A
+   language filter keeps postings whose language could not be told. */
+export function leadFilter(userId: string, q: LeadListQuery, now = new Date()): Record<string, unknown> {
   const filter: Record<string, unknown> = { userId };
   if (q.status === "open") filter.status = { $in: OPEN_LEAD_STATUSES };
   else if ((LEAD_STATUSES as readonly string[]).includes(q.status)) filter.status = q.status;
   if ((TARGET_PLATFORMS as readonly string[]).includes(q.platform)) Object.assign(filter, PLATFORM_FILTER[q.platform as TargetPlatform]);
   if (q.minFit > 0) filter.fitScore = { $gte: q.minFit };
+  if (q.seen) filter.firstSeenAt = { $gte: new Date(now.getTime() - (q.seen === "today" ? 1 : 7) * DAY) };
+  if (q.postedDays > 0) filter.postedAt = { $gte: new Date(now.getTime() - q.postedDays * DAY) };
+  if (q.remote) filter.remote = true;
+  if (q.language) filter.language = { $in: [q.language, "", null] };
+  if (q.source === "miig") filter.miigUrl = { $nin: ["", null] };
+  else if (q.source) filter.source = q.source;
   if (q.q) {
     const rx = { $regex: escapeRegex(q.q), $options: "i" };
     filter.$or = [{ company: rx }, { title: rx }, { location: rx }];

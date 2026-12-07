@@ -11,6 +11,14 @@ export type JobSearchRow = {
   _id: string;
   name: string;
   keywords: string;
+  roles?: string[];
+  employmentTypes?: string[];
+  seniority?: string[];
+  languages?: string[];
+  excludeAgencies?: boolean;
+  skilledOnly?: boolean;
+  frequency?: "daily" | "weekly";
+  weekday?: number;
   location: string;
   radiusKm: number;
   remote: boolean;
@@ -20,7 +28,7 @@ export type JobSearchRow = {
   extensionUrls: string[];
   active: boolean;
   lastRunAt: string | null;
-  lastRunSummary: { received?: number; created?: number; tooOld?: number; errors?: string[] } | null;
+  lastRunSummary: { received?: number; created?: number; tooOld?: number; filtered?: number; errors?: string[] } | null;
 };
 
 export const JOB_HUNT_KEY = "/api/user/job-hunt";

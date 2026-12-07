@@ -107,6 +107,7 @@ export function toLeadDraft(raw: RawLead, now = new Date()): LeadDraft | null {
     description,
     salary: (raw.salary ?? "").slice(0, 200),
     remote: raw.remote === true,
+    miigUrl: raw.miigUrl?.startsWith("https://www.make-it-in-germany.com/") ? raw.miigUrl.slice(0, 500) : "",
     platform: leadPlatform(url, applyUrl),
     identity: identityFor([url, applyUrl], `${raw.source}:${raw.externalId}`),
     matchKey: matchKeyFor(company, title),

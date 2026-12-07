@@ -3,6 +3,7 @@ import type { AppInfo } from "@/lib/cv/docx/coverLetter";
 import { postingTerms } from "@/lib/ai/jobFit";
 import { runAiJsonTask, type Actor } from "@/lib/ai/gateway";
 import { fence, fenceFields } from "@/lib/ai/prompt";
+import { yearsOfExperience } from "@/lib/cv/experience";
 import { coverLetterSchema } from "@/lib/ai/schemas";
 import type { AICredential } from "@/lib/cv/ai/provider";
 import type { CoverLetterText } from "@/lib/cv/letterLayout";
@@ -149,11 +150,7 @@ export function aOrAn(word: string): string {
   return /^[aeiou]/i.test(word) ? "an" : "a";
 }
 
-export function yearsOfExperience(c: CVContent, now = new Date()): number {
-  const years = c.experience.flatMap((e) => (e.dates.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number));
-  if (!years.length) return 0;
-  return Math.max(0, now.getFullYear() - Math.min(...years));
-}
+export { yearsOfExperience };
 
 /* A long CV headline ("X – Cloud & Web Applications") repeated in every letter
    reads as boilerplate. Introduce the candidate with the core of the headline or

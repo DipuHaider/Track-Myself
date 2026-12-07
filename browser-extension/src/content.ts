@@ -1,5 +1,8 @@
 import PANEL_CSS from "./styles.css";
-import { harvestCards, isSearchPage, type HarvestSite } from "./harvest";
+import {
+  HARVEST_PAGES_DEFAULT, canonicalUrl, clampPages, findNextControl, harvestCards, isSearchPage, looksBlocked, postingKey,
+  readingPauseMs, siteForHost, type HarvestSite,
+} from "./harvest";
 import { startAssist } from "./assist";
 import { leadIdFromHash } from "./fillRules";
 
@@ -119,12 +122,7 @@ function descText(...sels: string[]): string {
 }
 
 function detectSite(): State["site"] {
-  const h = location.hostname.replace("www.", "");
-  if (h === "linkedin.com") return "linkedin";
-  if (h === "indeed.com")   return "indeed";
-  if (h === "xing.com" || h.endsWith(".xing.com")) return "xing";
-  if (h === "stepstone.de" || h.endsWith(".stepstone.de")) return "stepstone";
-  return "other";
+  return siteForHost(location.hostname);
 }
 
 /* The script is injected across the whole domain so that moving from a feed or
@@ -1310,40 +1308,149 @@ function initJobHunt() {
   if (leadIdFromHash(location.hash) || sessionStorageLead()) startAssist();
   if (!HARVEST_SITES.includes(state.site)) return;
 
+  const harvestSite = state.site as HarvestSite;
   const harvestHost = document.createElement("div");
   const hShadow = harvestHost.attachShadow({ mode: "open" });
   hShadow.innerHTML = `<style>
-    button { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 2147483645; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif;
-      background: #4f46e5; color: #fff; border: 0; border-radius: 999px; padding: 10px 14px; box-shadow: 0 6px 18px rgba(15,23,42,.25); cursor: pointer; }
+    .bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 2147483645; display: flex; gap: 6px; }
+    button { font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; background: #4f46e5; color: #fff; border: 0; border-radius: 999px;
+      padding: 10px 14px; box-shadow: 0 6px 18px rgba(15,23,42,.25); cursor: pointer; }
+    button.ghost { background: #fff; color: #4f46e5; border: 1px solid #c7d2fe; }
     button[disabled] { opacity: .6; cursor: default; }
-  </style><button type="button" id="tm-harvest">Send results to TrackMyself</button>`;
+    [hidden] { display: none !important; }
+  </style><div class="bar"><button type="button" id="tm-harvest">Send results to TrackMyself</button><button type="button" class="ghost" id="tm-harvest-more">Send ${HARVEST_PAGES_DEFAULT} pages</button></div>`;
   const btn = hShadow.getElementById("tm-harvest") as HTMLButtonElement;
+  const moreBtn = hShadow.getElementById("tm-harvest-more") as HTMLButtonElement;
+  let pagesSetting = HARVEST_PAGES_DEFAULT;
+  chrome.storage.local.get("tm_pages").then((r) => {
+    pagesSetting = clampPages(r.tm_pages ?? HARVEST_PAGES_DEFAULT);
+    moreBtn.textContent = `Send ${pagesSetting} pages`;
+    moreBtn.hidden = pagesSetting <= 1;
+  }).catch(() => undefined);
 
-  btn.addEventListener("click", async () => {
-    const site = state.site as HarvestSite;
-    const cards = harvestCards(site).map((c) => {
+  const resetLabels = (delay: number) => setTimeout(() => {
+    if (readRun()) return;
+    btn.textContent = "Send results to TrackMyself";
+    btn.disabled = false;
+    moreBtn.hidden = pagesSetting <= 1;
+  }, delay);
+
+  const sendPage = async () => {
+    const cards = harvestCards(harvestSite).map((c) => {
       const age = c.postedAt ? null : postingAge(c.postedAgeText ?? "");
       return { ...c, postedAt: c.postedAt ?? age?.postedAt, postedAgeText: age?.text ?? c.postedAgeText };
     });
-    if (!cards.length) {
-      btn.textContent = "No job cards found on this page";
-      setTimeout(() => { btn.textContent = "Send results to TrackMyself"; }, 2500);
+    if (!cards.length) return { ok: false, empty: true, created: 0, known: 0 } as const;
+    const res = await send({ type: "HARVEST", site: harvestSite, leads: cards }) as {
+      ok: boolean; created?: number; merged?: number; tracked?: number; error?: string; authExpired?: boolean;
+    };
+    if (!res.ok) return { ok: false, empty: false, created: 0, known: 0, error: res.authExpired ? "Sign in to the extension first" : (res.error ?? "Could not send") } as const;
+    return { ok: true, empty: false, created: res.created ?? 0, known: (res.merged ?? 0) + (res.tracked ?? 0) } as const;
+  };
+
+  btn.addEventListener("click", async () => {
+    const active = readRun();
+    if (active) {
+      clearRun();
+      btn.textContent = "Stopped";
+      resetLabels(2000);
+      if (active.auto) void send({ type: "HARVEST_DONE", created: active.created, known: active.known, note: "Stopped" }).catch(() => undefined);
       return;
     }
     btn.disabled = true;
-    btn.textContent = `Sending ${cards.length}…`;
-    const res = await send({ type: "HARVEST", site, leads: cards }) as { ok: boolean; created?: number; merged?: number; tracked?: number; error?: string; authExpired?: boolean };
+    btn.textContent = "Sending…";
+    const res = await sendPage();
     btn.disabled = false;
-    btn.textContent = res.ok
-      ? `${res.created ?? 0} new, ${(res.merged ?? 0) + (res.tracked ?? 0)} already known`
-      : res.authExpired ? "Sign in to the extension first" : (res.error ?? "Could not send");
-    setTimeout(() => { btn.textContent = "Send results to TrackMyself"; }, 4000);
+    btn.textContent = res.ok ? `${res.created} new, ${res.known} already known` : res.empty ? "No job cards found on this page" : (res.error ?? "Could not send");
+    resetLabels(res.ok ? 4000 : 2500);
+  });
+
+  moreBtn.addEventListener("click", () => {
+    startRun(pagesSetting, false);
+  });
+
+  let running = false;
+
+  function startRun(pages: number, auto: boolean) {
+    writeRun({ remaining: clampPages(pages), created: 0, known: 0, page: 1, auto, startedAt: Date.now() });
+    void continueRun();
+  }
+
+  async function finishRun(run: HarvestRun, note: string) {
+    clearRun();
+    btn.disabled = false;
+    btn.textContent = `${note}: ${run.created} new, ${run.known} already known`;
+    resetLabels(6000);
+    if (run.auto) await send({ type: "HARVEST_DONE", created: run.created, known: run.known, note }).catch(() => undefined);
+  }
+
+  /* One step of a multi-page run. It survives a full page load (Indeed and
+     StepStone reload on Next) because the run lives in sessionStorage, and a
+     same-document change (LinkedIn, XING) because the URL observer calls it
+     again. */
+  async function continueRun() {
+    const run = readRun();
+    if (!run || running) return;
+    running = true;
+    try {
+      moreBtn.hidden = true;
+      btn.disabled = false;
+      btn.textContent = `Stop (page ${run.page})`;
+      const afterClick = Boolean(firstCardBefore);
+      if (!(await waitForCards(harvestSite))) {
+        return await finishRun(run, afterClick ? "The next page did not load" : "No job cards found");
+      }
+      firstCardBefore = "";
+      if (looksBlocked(location.href)) return await finishRun(run, "Stopped at a sign-in or captcha");
+      const res = await sendPage();
+      if (!readRun()) return;
+      if (!res.ok) return await finishRun(run, res.empty ? "No job cards found" : (res.error ?? "Could not send"));
+      const next: HarvestRun = { ...run, created: run.created + res.created, known: run.known + res.known, remaining: run.remaining - 1 };
+      if (next.remaining <= 0) return await finishRun(next, `Sent ${run.page} page${run.page === 1 ? "" : "s"}`);
+      const control = findNextControl(harvestSite);
+      if (!control) return await finishRun(next, "No more pages");
+      writeRun({ ...next, page: run.page + 1 });
+      btn.textContent = `Stop (page ${run.page + 1} in a moment)`;
+      await new Promise((r) => setTimeout(r, readingPauseMs()));
+      if (!readRun()) return;
+      firstCardBefore = harvestCards(harvestSite, 1)[0]?.externalId ?? "";
+      control.click();
+      setTimeout(() => void continueRun(), 1500);
+    } finally {
+      running = false;
+    }
+  }
+
+  let firstCardBefore = "";
+
+  /* Waits for result cards, and after a same-document page change for cards
+     that differ from the page just sent. */
+  async function waitForCards(site: HarvestSite): Promise<boolean> {
+    for (let i = 0; i < 30; i++) {
+      const first = harvestCards(site, 1)[0]?.externalId ?? "";
+      if (first && first !== firstCardBefore) return true;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return harvestCards(site, 1).length > 0 && !firstCardBefore;
+  }
+
+  chrome.runtime.onMessage.addListener((msg: { type?: string; pages?: number }, _sender, reply) => {
+    if (msg?.type !== "START_HARVEST") return;
+    if (!isSearchPage(harvestSite)) {
+      reply({ ok: false, error: "Not a results page" });
+      void send({ type: "HARVEST_DONE", created: 0, known: 0, note: "Not a results page" }).catch(() => undefined);
+      return;
+    }
+    startRun(clampPages(msg.pages), true);
+    reply({ ok: true });
   });
 
   const sync = () => {
-    const show = isSearchPage(state.site as HarvestSite);
+    const show = isSearchPage(harvestSite);
     if (show && !harvestHost.isConnected) document.documentElement.append(harvestHost);
     if (!show && harvestHost.isConnected) harvestHost.remove();
+    if (show && readRun()) void continueRun();
+    scheduleEnrich(harvestSite);
   };
   sync();
   let lastHarvestUrl = location.href;
@@ -1352,6 +1459,65 @@ function initJobHunt() {
     lastHarvestUrl = location.href;
     sync();
   }).observe(document.body, { childList: true, subtree: true });
+}
+
+type HarvestRun = { remaining: number; created: number; known: number; page: number; auto: boolean; startedAt: number };
+
+const RUN_KEY = "tm-harvest-run";
+const RUN_MAX_AGE_MS = 10 * 60_000;
+
+function readRun(): HarvestRun | null {
+  try {
+    const run = JSON.parse(sessionStorage.getItem(RUN_KEY) ?? "null") as HarvestRun | null;
+    if (!run || Date.now() - run.startedAt > RUN_MAX_AGE_MS) return null;
+    return run;
+  } catch {
+    return null;
+  }
+}
+
+function writeRun(run: HarvestRun) {
+  try {
+    sessionStorage.setItem(RUN_KEY, JSON.stringify(run));
+  } catch {
+    /* storage blocked: the run simply ends after this page */
+  }
+}
+
+function clearRun() {
+  try {
+    sessionStorage.removeItem(RUN_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/* Opening a job that is already in the inbox without a description sends the
+   description, so the fit score can use it. The background only forwards it
+   when the posting key is on the server's short list of such leads; other
+   pages are never sent. */
+let enrichTimer: ReturnType<typeof setTimeout> | null = null;
+let lastEnriched = "";
+
+function scheduleEnrich(site: HarvestSite) {
+  if (enrichTimer) clearTimeout(enrichTimer);
+  enrichTimer = setTimeout(() => void enrichOpenJob(site), 2500);
+}
+
+async function enrichOpenJob(site: HarvestSite) {
+  const key = postingKey(site, location.href);
+  const url = canonicalUrl(site, location.href);
+  if (!key || !url || key === lastEnriched) return;
+  const job = await waitAndScrape(site);
+  const description = (job.jobDescription ?? "").trim();
+  if (!job.jobTitle || !job.companyName || description.length < 200) return;
+  lastEnriched = key;
+  await send({
+    type: "ENRICH_LEAD",
+    site,
+    key,
+    lead: { title: job.jobTitle, company: job.companyName, url, location: job.location, description },
+  }).catch(() => undefined);
 }
 
 function sessionStorageLead(): string | null {

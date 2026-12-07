@@ -1,4 +1,5 @@
 import type { RawLead, SearchQuery, SourceResult } from "@/lib/jobs/types";
+import type { EmploymentType } from "@/lib/jobs/constants";
 
 /* Bundesagentur für Arbeit Jobsuche. The key is the public client id the
    agency's own web app uses; BA_API_KEY overrides it if that ever changes.
@@ -97,21 +98,37 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
+const ARBEITSZEIT: Record<EmploymentType, string> = { fulltime: "vz", parttime: "tz", minijob: "mj" };
+
+/* zeitarbeit and pav are the agency's own switches for temporary-work agencies
+   and private job placement; the Make it in Germany preset turns both off.
+   arbeitszeit takes several codes joined by ";". */
+export function baSearchParams(q: SearchQuery, page = 1): URLSearchParams {
+  const params = new URLSearchParams({
+    was: q.keywords,
+    veroeffentlichtseit: String(q.maxAgeDays),
+    size: String(PAGE_SIZE),
+    page: String(page),
+    angebotsart: "1",
+  });
+  if (q.location) {
+    params.set("wo", q.location);
+    params.set("umkreis", String(q.radiusKm || 25));
+  }
+  if (q.excludeAgencies) {
+    params.set("zeitarbeit", "false");
+    params.set("pav", "false");
+  }
+  const codes = [...new Set((q.employmentTypes ?? []).map((t) => ARBEITSZEIT[t]).filter(Boolean))];
+  if (codes.length) params.set("arbeitszeit", codes.join(";"));
+  return params;
+}
+
 export async function searchBa(q: SearchQuery, pages = 1): Promise<SourceResult> {
   const leads: RawLead[] = [];
   const errors: string[] = [];
   for (let page = 1; page <= pages; page++) {
-    const params = new URLSearchParams({
-      was: q.keywords,
-      veroeffentlichtseit: String(q.maxAgeDays),
-      size: String(PAGE_SIZE),
-      page: String(page),
-      angebotsart: "1",
-    });
-    if (q.location) {
-      params.set("wo", q.location);
-      params.set("umkreis", String(q.radiusKm || 25));
-    }
+    const params = baSearchParams(q, page);
     try {
       const batch = parseBaList(await getJson(`${BASE}${SEARCH_PATH}?${params}`));
       leads.push(...batch);
@@ -122,6 +139,34 @@ export async function searchBa(q: SearchQuery, pages = 1): Promise<SourceResult>
     }
   }
   return { leads, errors };
+}
+
+const MIIG_BASE = "https://www.make-it-in-germany.com/en/working-in-germany/job-listings/job/job-";
+const MIIG_TIMEOUT_MS = 5_000;
+
+export function miigJobUrl(ref: string): string {
+  return `${MIIG_BASE}${encodeURIComponent(ref)}`;
+}
+
+/* Make it in Germany republishes the Bundesagentur postings whose employers
+   opted in, under the agency's reference number. A link is kept only when
+   the page answers 200 and actually names that reference, so a soft "not
+   found" page or a changed URL scheme never produces a false badge. */
+export async function miigListing(ref: string): Promise<string | null> {
+  const url = miigJobUrl(ref);
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "text/html" },
+      signal: AbortSignal.timeout(MIIG_TIMEOUT_MS),
+      redirect: "manual",
+      cache: "no-store",
+    });
+    if (res.status !== 200) return null;
+    const html = (await res.text()).slice(0, 500_000);
+    return html.includes(ref) ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function baDetail(ref: string): Promise<ReturnType<typeof parseBaDetail> | null> {

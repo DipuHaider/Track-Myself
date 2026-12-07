@@ -57,8 +57,20 @@
   <p class="muted" style="margin:0 0 6px">On a LinkedIn, XING, StepStone or Indeed job page:</p>
   <ol class="muted">
     <li>Click the briefcase on the right edge to save the job</li>
-    <li>On a search results page, press <b>Send results to TrackMyself</b></li>
+    <li>On a search results page, press <b>Send results to TrackMyself</b>, or <b>Send 3 pages</b> to page through</li>
   </ol>
+
+  <div class="card" id="runner" hidden>
+    <a class="btn" id="run" href="#">Run my saved searches</a>
+    <div class="row" style="margin-top:7px">
+      <label for="pages" class="muted">Result pages per search</label>
+      <select id="pages" style="margin-left:auto">
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5">5</option>
+      </select>
+    </div>
+    <p class="muted" id="run-status" style="margin:6px 0 0">Opens each saved LinkedIn, XING, StepStone or Indeed search in a tab, sends the results, then closes it.</p>
+  </div>
 
   <a class="btn" id="assist" href="#" hidden>Fill the application on this page</a>
   <p class="muted" id="assist-note" style="margin:6px 0 10px" hidden>Fills fields and attaches your prepared CV and letter. You review and press Submit.</p>

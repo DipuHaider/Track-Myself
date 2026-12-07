@@ -6,8 +6,8 @@ through one versioned API and signed webhooks.
 
 | Piece | What it is for | How it connects |
 |---|---|---|
-| Daily cron | Search saved searches every morning, auto-prepare, send the report | `vercel.json` → `/api/cron/job-hunt` |
-| Browser extension | LinkedIn / XING / StepStone capture and assisted form filling | Extension token |
+| Daily cron | Run daily saved searches every morning (weekly ones on their weekday), auto-prepare, send the report | `vercel.json` → `/api/cron/job-hunt` |
+| Browser extension | LinkedIn / XING / StepStone / Indeed capture (1–5 result pages, "Run my saved searches"), description fill-in, assisted form filling | Extension token |
 | MCP server | Work the pipeline in conversation with Claude | Personal access token → `/api/v1` |
 | n8n | Extra inputs (job-alert emails), extra schedules, chat notifications | Personal access token → `/api/v1`, webhooks ← TrackMyself |
 | Notebook | Weekly analysis of what works | Read-only token → `/api/v1/insights` |

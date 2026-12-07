@@ -21,6 +21,28 @@ describe("lead queries", () => {
     expect((f.$or as { company: { $regex: string } }[])[0].company.$regex).toBe("a\\.b");
   });
 
+  it("applies the board views and filters", () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    const q = parseLeadQuery(new URLSearchParams("seen=today&posted=7&remote=1&language=en&source=miig"));
+    const f = leadFilter("u1", q, now);
+    expect(f.firstSeenAt).toEqual({ $gte: new Date("2026-12-06T12:00:00Z") });
+    expect(f.postedAt).toEqual({ $gte: new Date("2026-11-30T12:00:00Z") });
+    expect(f.remote).toBe(true);
+    expect(f.language).toEqual({ $in: ["en", "", null] });
+    expect(f.miigUrl).toEqual({ $nin: ["", null] });
+    expect(leadFilter("u1", parseLeadQuery(new URLSearchParams("seen=week")), now).firstSeenAt)
+      .toEqual({ $gte: new Date("2026-11-30T12:00:00Z") });
+    expect(leadFilter("u1", parseLeadQuery(new URLSearchParams("source=linkedin"))).source).toBe("linkedin");
+  });
+
+  it("drops unknown view, language and source values", () => {
+    const f = leadFilter("u1", parseLeadQuery(new URLSearchParams("seen=$gt&language=fr&source=$ne&posted=abc")));
+    expect(f.firstSeenAt).toBeUndefined();
+    expect(f.language).toBeUndefined();
+    expect(f.source).toBeUndefined();
+    expect(f.postedAt).toBeUndefined();
+  });
+
   it("ignores unknown statuses", () => {
     expect(leadFilter("u1", parseLeadQuery(new URLSearchParams("status=$where"))).status).toBeUndefined();
   });

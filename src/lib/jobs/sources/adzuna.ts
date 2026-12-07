@@ -70,6 +70,11 @@ export async function searchAdzuna(q: SearchQuery): Promise<SourceResult> {
     params.set("where", q.location);
     params.set("distance", String(q.radiusKm || 25));
   }
+  /* Adzuna filters on one hours type at a time; with both or a minijob chosen
+     the search stays unfiltered rather than guessing. */
+  const types = q.employmentTypes ?? [];
+  if (types.length === 1 && types[0] === "fulltime") params.set("full_time", "1");
+  if (types.length === 1 && types[0] === "parttime") params.set("part_time", "1");
   try {
     const res = await fetch(`${BASE}/1?${params}`, {
       headers: { Accept: "application/json" },

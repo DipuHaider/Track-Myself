@@ -106,10 +106,14 @@ with it (`src/lib/pagination.ts`).
 `Interview`, `IssueReport`, `Notification`, `PasswordResetToken`, `RateBucket`, `Todo`, `User`,
 `JobSearch`, `JobLead`, `ApiToken`.
 
-- `JobSearch` — saved search (keywords, location, radius, sources `ba|adzuna|extension`, maxAgeDays)
+- `JobSearch` — saved search (keywords + up to 2 `roles`, location, radius, sources `ba|adzuna|extension`,
+  maxAgeDays, employmentTypes, seniority, languages, excludeAgencies, skilledOnly, frequency
+  daily|weekly + weekday); filter logic in `src/lib/jobs/filters.ts`
 - `JobLead` — a found job: source/externalId (unique per user), platform (from the apply link),
-  identity + matchKey for dedupe, fitScore/fitGaps, status `new → shortlisted → preparing → ready →
+  identity + matchKey for dedupe, fitScore + fitBreakdown (five criteria, `score.ts`) + fitMatched/fitGaps,
+  language, seniority, miigUrl, status `new → shortlisted → preparing → ready →
   applying → submitted` (or dismissed/expired/failed), applicationId, cvFileIds, prepared.letter
+- `User.jobHuntRunAt` — when the daily hunt last served the account (least recently served first)
 - `ApiToken` — personal access token: sha256 hash only, scopes, expiry, revokedAt
 - `User.jobHunt` is Mixed, always read through `normaliseJobHunt()` (`src/lib/jobs/settings.ts`);
   the webhook secret is sealed with `secretBox` and never returned

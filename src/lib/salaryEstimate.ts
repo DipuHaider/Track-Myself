@@ -1,6 +1,7 @@
 import type { CVContent } from "@/types/cv";
 import { runAiJsonTask, type Actor } from "@/lib/ai/gateway";
 import { fence, fenceFields } from "@/lib/ai/prompt";
+import { yearsOfExperience } from "@/lib/cv/experience";
 import { salaryEstimateSchema } from "@/lib/ai/schemas";
 import type { AICredential } from "@/lib/cv/ai/provider";
 
@@ -14,11 +15,7 @@ export type EstimateRole = {
   currency: string;
 };
 
-export function yearsOfExperience(cv: CVContent, now = new Date()): number {
-  const years = cv.experience.flatMap((e) => (e.dates.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number));
-  if (!years.length) return 0;
-  return Math.max(0, now.getFullYear() - Math.min(...years));
-}
+export { yearsOfExperience };
 
 export function buildEstimatePrompt(role: EstimateRole, cv: CVContent): string {
   const latest = cv.experience.find((e) => e.title);

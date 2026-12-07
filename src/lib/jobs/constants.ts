@@ -7,7 +7,34 @@ export const JOB_SOURCE_LABELS: Record<JobSource, string> = {
   extension: "Browser extension (LinkedIn, XING, StepStone)",
 };
 
-export const LEAD_SOURCES = ["ba", "adzuna", "linkedin", "xing", "stepstone", "indeed", "manual", "email-alert"] as const;
+export const EMPLOYMENT_TYPES = ["fulltime", "parttime", "minijob"] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
+  fulltime: "Full-time",
+  parttime: "Part-time",
+  minijob: "Minijob",
+};
+
+export const SENIORITY_LEVELS = ["junior", "mid", "senior", "lead"] as const;
+export type SeniorityLevel = (typeof SENIORITY_LEVELS)[number];
+export const SENIORITY_LABELS: Record<SeniorityLevel, string> = {
+  junior: "Junior / entry",
+  mid: "Mid (no level in the title)",
+  senior: "Senior",
+  lead: "Lead / head / principal",
+};
+
+export const POSTING_LANGUAGES = ["de", "en"] as const;
+export type PostingLanguage = (typeof POSTING_LANGUAGES)[number];
+export const POSTING_LANGUAGE_LABELS: Record<PostingLanguage, string> = { de: "German", en: "English" };
+
+export const SEARCH_FREQUENCIES = ["daily", "weekly"] as const;
+export type SearchFrequency = (typeof SEARCH_FREQUENCIES)[number];
+export const WEEKDAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+export const SEARCH_ROLES_MAX = 2;
+
+export const LEAD_SOURCES =["ba", "adzuna", "linkedin", "xing", "stepstone", "indeed", "manual", "email-alert"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
 export const LEAD_STATUSES = [

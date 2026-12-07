@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { refreshLeads, useLeadSummary, useLeads } from "@/hooks/useJobHunt";
-import { DeadlineBadge, FitChip, LeadStatusBadge, postedLabel } from "@/components/jobs/LeadBadges";
+import { DeadlineBadge, FitBreakdown, FitChip, LeadStatusBadge, postedLabel } from "@/components/jobs/LeadBadges";
 import TargetProgress, { TARGET_LABELS } from "@/components/jobs/TargetProgress";
 import { TARGET_PLATFORMS } from "@/lib/jobs/settings";
 import type { LeadView } from "@/lib/jobs/leads";
@@ -30,6 +30,37 @@ const SORTS = [
   { key: "deadline", label: "Deadline" },
 ] as const;
 
+const VIEWS = [
+  { key: "", label: "All" },
+  { key: "today", label: "New today" },
+  { key: "week", label: "New this week" },
+] as const;
+
+const SOURCE_OPTIONS = [
+  { key: "", label: "All sources" },
+  { key: "linkedin", label: "LinkedIn (extension)" },
+  { key: "xing", label: "XING (extension)" },
+  { key: "miig", label: "Make it in Germany" },
+  { key: "ba", label: "Bundesagentur" },
+  { key: "adzuna", label: "Adzuna" },
+  { key: "stepstone", label: "StepStone (extension)" },
+  { key: "indeed", label: "Indeed (extension)" },
+  { key: "email-alert", label: "Job-alert emails" },
+  { key: "manual", label: "Added by API" },
+] as const;
+
+const FIT_OPTIONS = ["", "40", "60", "80"] as const;
+const POSTED_OPTIONS = [
+  { key: "", label: "Posted any time" },
+  { key: "1", label: "Posted in 24 hours" },
+  { key: "3", label: "Posted in 3 days" },
+  { key: "7", label: "Posted in 7 days" },
+  { key: "14", label: "Posted in 14 days" },
+] as const;
+
+const LANGUAGE_LABELS: Record<string, string> = { de: "German", en: "English" };
+const LEVEL_LABELS: Record<string, string> = { junior: "Junior", senior: "Senior", lead: "Lead" };
+
 type HuntResult = { created: number; merged: number; tracked: number; tooOld: number; errors: string[] };
 
 export default function JobInbox() {
@@ -41,13 +72,21 @@ export default function JobInbox() {
   const sort = params.get("sort") ?? "fit";
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
+  const seen = params.get("seen") ?? "";
+  const source = params.get("source") ?? "";
+  const minFit = params.get("minFit") ?? "";
+  const posted = params.get("posted") ?? "";
+  const language = params.get("language") ?? "";
+  const remote = params.get("remote") === "1";
 
   const query = useMemo(() => {
     const p = new URLSearchParams({ status, sort, page: String(page), limit: "20" });
-    if (platform) p.set("platform", platform);
-    if (q) p.set("q", q);
+    const optional = { platform, q, seen, source, minFit, posted, language, remote: remote ? "1" : "" };
+    for (const [k, v] of Object.entries(optional)) if (v) p.set(k, v);
     return p.toString();
-  }, [status, platform, sort, q, page]);
+  }, [status, platform, sort, q, page, seen, source, minFit, posted, language, remote]);
+
+  const filtersActive = Boolean(platform || q || seen || source || minFit || posted || language || remote);
 
   const { page: data, loading, validating } = useLeads(query);
   const { summary } = useLeadSummary();
@@ -155,6 +194,36 @@ export default function JobInbox() {
         {summary ? <TargetProgress summary={summary} /> : <div className="progress-track" />}
       </section>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label="When the job arrived" className="flex flex-wrap gap-1">
+          {VIEWS.map((v) => (
+            <button
+              key={v.key || "all"}
+              type="button"
+              role="tab"
+              aria-selected={seen === v.key}
+              onClick={() => setParam({ seen: v.key })}
+              className="rounded-md border px-3 py-1.5 text-sm font-medium"
+              style={seen === v.key ? { background: "var(--primary)", color: "#fff", borderColor: "var(--primary)" } : undefined}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        {filtersActive && (
+          <button
+            type="button"
+            onClick={() => {
+              setTerm("");
+              setParam({ platform: "", q: "", seen: "", source: "", minFit: "", posted: "", language: "", remote: "" });
+            }}
+            className="text-primary text-xs hover:underline"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Lead status" className="flex flex-wrap gap-1">
           {STATUS_TABS.map((t) => (
@@ -200,6 +269,36 @@ export default function JobInbox() {
           </select>
         </div>
         <div>
+          <label htmlFor="lead-source" className="sr-only">Source</label>
+          <select id="lead-source" value={source} onChange={(e) => setParam({ source: e.target.value })} className="rounded-md border px-3 py-2 text-sm">
+            {SOURCE_OPTIONS.map((s) => <option key={s.key || "all"} value={s.key}>{s.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="lead-fit" className="sr-only">Minimum fit</label>
+          <select id="lead-fit" value={minFit} onChange={(e) => setParam({ minFit: e.target.value })} className="rounded-md border px-3 py-2 text-sm">
+            {FIT_OPTIONS.map((f) => <option key={f || "any"} value={f}>{f ? `Fit ${f}+` : "Any fit"}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="lead-posted" className="sr-only">Posted within</label>
+          <select id="lead-posted" value={posted} onChange={(e) => setParam({ posted: e.target.value })} className="rounded-md border px-3 py-2 text-sm">
+            {POSTED_OPTIONS.map((o) => <option key={o.key || "any"} value={o.key}>{o.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="lead-language" className="sr-only">Posting language</label>
+          <select id="lead-language" value={language} onChange={(e) => setParam({ language: e.target.value })} className="rounded-md border px-3 py-2 text-sm">
+            <option value="">Any language</option>
+            <option value="en">English postings</option>
+            <option value="de">German postings</option>
+          </select>
+        </div>
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={remote} onChange={(e) => setParam({ remote: e.target.checked ? "1" : "" })} />
+          Remote
+        </label>
+        <div>
           <label htmlFor="lead-sort" className="sr-only">Sort</label>
           <select id="lead-sort" value={sort} onChange={(e) => setParam({ sort: e.target.value })} className="rounded-md border px-3 py-2 text-sm">
             {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
@@ -227,7 +326,7 @@ export default function JobInbox() {
           {Array.from({ length: 4 }).map((_, i) => <li key={i} className="surface h-24 animate-pulse rounded-xl border" />)}
         </ul>
       ) : items.length === 0 ? (
-        <EmptyInbox status={status} />
+        <EmptyInbox status={status} filtered={filtersActive} />
       ) : (
         <>
           <label className="text-muted flex items-center gap-2 text-xs">
@@ -302,8 +401,19 @@ function LeadRow({
           <span>{postedLabel(lead.postedAt, lead.postedAgeText)}</span>
           <DeadlineBadge deadline={lead.deadline} />
           <span>{lead.platform}</span>
+          {LEVEL_LABELS[lead.seniority] && <span>{LEVEL_LABELS[lead.seniority]}</span>}
+          {LANGUAGE_LABELS[lead.language] && <span>{LANGUAGE_LABELS[lead.language]} posting</span>}
+          {lead.remote && <span>Remote possible</span>}
           {lead.salary && <span>{lead.salary}</span>}
+          {lead.miigUrl && (
+            <a href={lead.miigUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+              On Make it in Germany
+            </a>
+          )}
           {gaps.length > 0 && <span>Not in your CV: {gaps.join(", ")}</span>}
+        </div>
+        <div className="mt-2">
+          <FitBreakdown breakdown={lead.fitBreakdown} matched={lead.fitMatched} mode={lead.fitMode} />
         </div>
         {lead.error && <p className="text-danger mt-2 text-xs">{lead.error}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
@@ -338,13 +448,14 @@ function LeadRow({
   );
 }
 
-function EmptyInbox({ status }: { status: string }) {
+function EmptyInbox({ status, filtered }: { status: string; filtered: boolean }) {
+  const fresh = (status === "open" || status === "new") && !filtered;
   return (
     <div className="surface rounded-xl border p-8 text-center">
-      <p className="font-medium">{status === "open" || status === "new" ? "No new jobs yet" : "Nothing here"}</p>
+      <p className="font-medium">{fresh ? "No new jobs yet" : "Nothing here"}</p>
       <p className="text-muted mx-auto mt-1 max-w-md text-sm">
-        {status === "open" || status === "new"
-          ? "Add a saved search and press Search now, or wait for the morning run. Jobs you send from LinkedIn, XING or StepStone with the extension land here too."
+        {fresh
+          ? "Add a saved search and press Search now, or wait for the scheduled run. Jobs you send from LinkedIn, XING or StepStone with the extension land here too."
           : "Try another tab or clear the filters."}
       </p>
       <Link href="/me/jobs/searches" className="btn-secondary mt-4 inline-flex rounded-md px-4 py-2 text-sm">Manage saved searches</Link>

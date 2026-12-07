@@ -250,12 +250,15 @@ background worker, so CORS is keyed on `chrome-extension://<id>` for ids in `EXT
 Saving posts to `/api/extension/jobs` (honours pause, 60 saves/hour). The API host is hard-coded
 in `src/background.ts`, `src/content.ts` and `src/popup.ts`.
 
-Job-hunt calls use `/api/extension/leads` (ready list, harvest), `/leads/[id]/kit` and
-`/leads/[id]/submitted`; they re-check the account's status and plan on every call.
+Job-hunt calls use `/api/extension/leads` (ready list, harvest), `/leads/[id]/kit`,
+`/leads/[id]/submitted`, `/leads/missing` and `/leads/enrich` (descriptions, below) and
+`/api/extension/searches` (saved-search links); they re-check the account's status and plan on
+every call.
 
 Changes reach users only after `npm run build` and a Chrome Web Store resubmission. Current
-version **1.2.0** (new permissions, so users re-approve); `manifest.json` and `package.json` must agree (CI checks). Country domains such
-as `de.indeed.com` are not yet recognised (roadmap).
+version **1.3.0**: host access widened to every LinkedIn, Indeed and XING subdomain
+(`de.linkedin.com`, `de.indeed.com`, `uk.indeed.com`), so users re-approve; `manifest.json` and
+`package.json` must agree (CI checks).
 
 ## Job hunt
 
@@ -263,16 +266,30 @@ A daily pipeline for finding fresh jobs and getting applications out, with the p
 control of every submission. Superadmin has it now; Premium accounts get it when an admin turns
 on **Settings → Job hunt for premium accounts** (`canUseJobHunt()` in `src/lib/permissions.ts`).
 
-1. **Saved searches** (`/me/jobs/searches`): keywords, place, radius, "posted within N days"
-   (default 3), excluded companies, and optional LinkedIn / XING / StepStone saved-search links.
-2. **Daily search** (`/api/cron/job-hunt`, 05:00 UTC): each active search queries the
-   Bundesagentur für Arbeit Jobsuche API and Adzuna (`src/lib/jobs/sources/`). Results outside the
-   age window are dropped, the platform is taken from the apply link (a BA hit that applies on
-   stepstone.de counts as StepStone), the same job from several sources is merged, jobs already
-   tracked as applications are skipped, and each new lead gets a fit score: word overlap between
-   CV and posting, 0–100, not a judgement of ability (`src/lib/jobs/score.ts`).
-3. **Inbox** (`/me/jobs`): leads by fit, newest or deadline, with progress toward each platform's
-   daily target. Shortlist, dismiss, or prepare in bulk. "Search now" runs the searches on demand.
+1. **Saved searches** (`/me/jobs/searches`): keywords plus up to two other titles, place, radius,
+   "posted within N days" (default 3), hours (full-time, part-time, minijob), level (from the
+   title), posting language (from the description; unknown is kept), "skip temp agencies and
+   private recruiters", "skilled roles only", excluded companies, a daily or weekly cadence, and
+   optional LinkedIn / XING / StepStone saved-search links. Quick-start buttons add the
+   **Make it in Germany** settings (Bundesagentur listings without agencies or helper roles; the
+   portal republishes BA postings) and build LinkedIn / XING search links from the keywords
+   (`src/lib/jobs/filters.ts`, `searchLinks.ts`).
+2. **Scheduled search** (`/api/cron/job-hunt`, 05:00 UTC): daily searches run every morning,
+   weekly ones on their weekday (looking back at least 7 days); accounts are served least recently
+   served first. Each search queries the Bundesagentur für Arbeit Jobsuche API and Adzuna
+   (`src/lib/jobs/sources/`), once per title. Results outside the age window or the filters are
+   dropped, the platform is taken from the apply link (a BA hit that applies on stepstone.de
+   counts as StepStone), the same job from several sources is merged, and jobs already tracked as
+   applications are skipped. Up to five new BA leads per search are checked on Make it in Germany;
+   a link is stored only when that page names the BA reference. Each new lead gets a fit score
+   from five criteria (skills 50, title 20, level 10, posting language 10, location 10), rescaled
+   over the ones that could be judged, with the breakdown stored on the lead and shown under
+   "Why this score" (`src/lib/jobs/score.ts`). It is word matching, not a judgement of ability.
+3. **Inbox** (`/me/jobs`): "All", "New today" and "New this week" views (by when the job
+   arrived), filters for source (incl. Make it in Germany), minimum fit, posted within, language
+   and remote, sorted by fit, newest or deadline, with progress toward each platform's daily
+   target. Shortlist, dismiss, or prepare in bulk. "Search now" runs every active search on demand,
+   whatever its cadence.
 4. **Prepare** (`prepareLead()` in `src/lib/jobs/prepare.ts`): creates the tracked application
    (Wishlist, with posting date, deadline and link), tailors the CV, writes a cover letter, runs a
    gap check and saves both PDFs to My Documents linked to the application. AI goes through the
@@ -281,7 +298,7 @@ on **Settings → Job hunt for premium accounts** (`canUseJobHunt()` in `src/lib
    target.
 5. **Review** (`/me/jobs/[id]`): CV changes, editable letter, gap questions whose answers feed a
    re-tailor, then **Approve and apply with the extension**.
-6. **Assisted apply** (browser extension 1.2): the posting opens with `#tm-lead=<id>`, or the popup
+6. **Assisted apply** (browser extension 1.2+): the posting opens with `#tm-lead=<id>`, or the popup
    injects the helper into any tab via `activeTab`. It fills matching fields, uses saved screening
    answers only on clear matches, attaches the prepared CV and letter, and highlights what needs
    the person. **It never presses Next or Submit.** When the site shows its confirmation, the
@@ -293,8 +310,21 @@ on **Settings → Job hunt for premium accounts** (`canUseJobHunt()` in `src/lib
    note.
 
 LinkedIn, XING and StepStone forbid automated applying, and LinkedIn restricts accounts that do
-it. Nothing here submits on anyone's behalf, and the search-results harvest only runs when the
-person presses "Send results to TrackMyself" on a page they opened.
+it. Nothing here submits on anyone's behalf. The search-results harvest runs only when the person
+starts it (extension 1.3):
+
+- **Send results to TrackMyself** sends the page that is open; **Send N pages** (1–5, set in the
+  popup) also presses the site's own Next control, waits 4–8 seconds per page, and stops at a
+  sign-in wall, a captcha or the last page. The button turns into **Stop** while it runs.
+- **Run my saved searches** (popup) opens each saved LinkedIn / XING / StepStone / Indeed link of
+  the active searches in a background tab, pages through it the same way, and closes it, one
+  search at a time with a pause between them. There is no timer; only the click starts it.
+- Opening a job that is already a lead without a description sends that description
+  (`/api/extension/leads/enrich`), which re-scores it. The extension sends it only when the
+  posting is on the server's list of such leads (`/leads/missing`); other pages are never sent.
+
+These go further than reading only the page the person opened, so LinkedIn may still treat heavy
+use as automation; keep page counts low.
 
 ### Automation API, webhooks, MCP and notebook
 
@@ -374,7 +404,10 @@ Idempotent entries in `src/lib/migrations/index.ts`, run by a superadmin from Se
 Maintenance or `POST /api/admin/migrations/<name>`. After deploying this version run, in order:
 `ensure-indexes`, `normalise-emails`, `backfill-email-verified`, `backfill-interview-user-id`,
 `backfill-document-application-id`, `purge-preview-cvfiles`, `drop-reminders`. Run `ensure-indexes`
-again after deploying job hunt so `JobSearch`, `JobLead` and `ApiToken` get their indexes.
+again after deploying job hunt so `JobSearch`, `JobLead` and `ApiToken` get their indexes. After
+deploying the 3.0 job board, run `rescore-open-leads` once: it moves open leads to the five-part fit
+score, tags level and language, and reports how many clear the auto-prepare floor before and after
+(check that number before relying on auto-prepare).
 
 ### CI/CD
 
@@ -404,7 +437,7 @@ login 8 + 30; register 5/h per IP; forgot/reset/verify/resend 5–20/h; account 
 password change 5/15 min; CV import 40/h; uploads 30/h; CV generate 30/10 min; applications
 60/h; extension saves 60/h; search 60/min; AI tasks 20/10 min per task (tighter on tailoring);
 BYOK key checks 5/10 min; exports 3/h; job search refresh 4/h; lead preparation 20/h;
-extension harvest 20 batches/h; API tokens 120 requests/min each.
+extension harvest 40 result pages/h and description fill-ins 120/h; API tokens 120 requests/min each.
 
 ---
 

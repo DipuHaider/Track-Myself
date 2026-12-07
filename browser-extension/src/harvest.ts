@@ -10,6 +10,30 @@ export type HarvestedLead = {
   externalId?: string;
 };
 
+/* Regional hosts (de.linkedin.com, de.indeed.com, uk.indeed.com) serve the
+   same pages as the main domain, so a suffix match is enough. */
+export function siteForHost(hostname: string): HarvestSite | "other" {
+  const h = hostname.toLowerCase();
+  const on = (domain: string) => h === domain || h.endsWith(`.${domain}`);
+  if (on("linkedin.com")) return "linkedin";
+  if (on("indeed.com")) return "indeed";
+  if (on("xing.com")) return "xing";
+  if (on("stepstone.de")) return "stepstone";
+  return "other";
+}
+
+/* An Indeed job id only resolves on the country site that listed it, so the
+   regional host (de.indeed.com) is kept instead of forcing www.indeed.com. */
+export function indeedHost(href: string): string {
+  try {
+    const host = new URL(href).hostname.toLowerCase();
+    if (host === "indeed.com" || host.endsWith(".indeed.com")) return host === "indeed.com" ? "www.indeed.com" : host;
+  } catch {
+    /* relative or malformed: fall through */
+  }
+  return "www.indeed.com";
+}
+
 type SiteRule = {
   isSearchPage: (url: URL) => boolean;
   link: RegExp;
@@ -71,7 +95,7 @@ const RULES: Record<HarvestSite, SiteRule> = {
     posted: ["[data-testid='myJobsStateDate']", ".date"],
     canonical: (href) => {
       const id = href.match(/[?&](?:jk|vjk)=([a-z0-9]+)/i)?.[1];
-      return id ? { url: `https://www.indeed.com/viewjob?jk=${id}`, id } : null;
+      return id ? { url: `https://${indeedHost(href)}/viewjob?jk=${id}`, id } : null;
     },
   },
 };
@@ -94,8 +118,11 @@ function textOf(root: Element, selectors: string[]): string {
 }
 
 /* Reads only what the results page already shows: cards rendered in the
-   owner's own browser after they opened their own search. No scrolling, no
-   paging, no extra requests to the site. */
+   owner's own browser after they opened their own search. No scrolling and no
+   extra requests to the site. Moving to the next results page is the owner's
+   choice (decision D3, December 2026): it presses the site's own Next control
+   in the visible tab, at most HARVEST_PAGES_MAX pages, at a reading pace, and
+   stops at any sign-in wall or captcha. */
 export function harvestCards(site: HarvestSite, limit = 50): HarvestedLead[] {
   const rule = RULES[site];
   const seen = new Set<string>();
@@ -124,4 +151,81 @@ export function harvestCards(site: HarvestSite, limit = 50): HarvestedLead[] {
     if (out.length >= limit) break;
   }
   return out;
+}
+
+export const HARVEST_PAGES_DEFAULT = 3;
+export const HARVEST_PAGES_MAX = 5;
+
+export function clampPages(raw: unknown): number {
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) ? Math.min(HARVEST_PAGES_MAX, Math.max(1, n)) : HARVEST_PAGES_DEFAULT;
+}
+
+/* 4–8 seconds: about the time it takes to glance down one page of results. */
+export function readingPauseMs(random = Math.random): number {
+  return 4000 + Math.floor(random() * 4000);
+}
+
+const NEXT_CONTROLS: Record<HarvestSite, string[]> = {
+  linkedin: [
+    "button[aria-label='View next page']",
+    "button.jobs-search-pagination__button--next",
+    "li.artdeco-pagination__indicator--number.active + li button",
+    "li.artdeco-pagination__indicator--number.selected + li button",
+  ],
+  xing: ["a[rel='next']", "[data-testid='pagination-next']", "a[aria-label*='next' i]", "button[aria-label*='next' i]"],
+  stepstone: ["a[data-at='pagination-next']", "a[aria-label*='Nächste']", "a[aria-label*='next' i]", "a[rel='next']"],
+  indeed: ["a[data-testid='pagination-page-next']", "a[aria-label='Next Page']", "a[aria-label='Next']"],
+};
+
+export function findNextControl(site: HarvestSite, root: ParentNode = document): HTMLElement | null {
+  for (const sel of NEXT_CONTROLS[site]) {
+    const el = root.querySelector<HTMLElement>(sel);
+    if (!el) continue;
+    if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") continue;
+    return el;
+  }
+  return null;
+}
+
+const BLOCKED_PATH = /\/(authwall|checkpoint|uas\/login|login|signin|captcha)/i;
+const BLOCKED_SELECTOR = [
+  "iframe[src*='captcha']",
+  "iframe[title*='captcha' i]",
+  "#captcha-internal",
+  "form[action*='checkpoint']",
+  "[data-test-id='authwall']",
+].join(", ");
+
+/* A sign-in wall or a captcha means the site wants a person; paging stops. */
+export function looksBlocked(href: string, root: ParentNode = document): boolean {
+  try {
+    if (BLOCKED_PATH.test(new URL(href).pathname)) return true;
+  } catch {
+    return true;
+  }
+  return Boolean(root.querySelector(BLOCKED_SELECTOR));
+}
+
+/* The same posting key the server uses (`linkedin:123`), so the extension can
+   tell whether the job open in this tab is a lead still missing its
+   description. LinkedIn's split view carries the id in ?currentJobId=. */
+export function postingKey(site: HarvestSite, href: string): string | null {
+  const direct = RULES[site].canonical(href);
+  if (direct) return `${site}:${direct.id}`;
+  if (site === "linkedin") {
+    const id = href.match(/[?&]currentJobId=(\d+)/)?.[1];
+    if (id) return `linkedin:${id}`;
+  }
+  return null;
+}
+
+export function canonicalUrl(site: HarvestSite, href: string): string | null {
+  const direct = RULES[site].canonical(href);
+  if (direct) return direct.url;
+  if (site === "linkedin") {
+    const id = href.match(/[?&]currentJobId=(\d+)/)?.[1];
+    if (id) return `https://www.linkedin.com/jobs/view/${id}/`;
+  }
+  return null;
 }

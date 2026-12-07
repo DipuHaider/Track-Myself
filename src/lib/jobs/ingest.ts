@@ -4,7 +4,8 @@ import Application from "@/models/Application";
 import JobLead from "@/models/JobLead";
 import { matchKeyFor, identityFor } from "@/lib/jobs/normalise";
 import { normaliseCompany } from "@/lib/applicationFlags";
-import { fitScore } from "@/lib/jobs/score";
+import { fitScore, type FitPosting } from "@/lib/jobs/score";
+import { explicitSeniority, postingLanguage } from "@/lib/jobs/filters";
 import type { LeadDraft } from "@/lib/jobs/types";
 import type { CVContent } from "@/types/cv";
 
@@ -20,11 +21,42 @@ type ExistingLead = {
   _id: mongoose.Types.ObjectId;
   identity?: string;
   matchKey?: string;
+  title?: string;
   description?: string;
   url?: string;
   otherUrls?: string[];
   deadline?: Date | null;
+  city?: string;
+  country?: string;
+  remote?: boolean;
+  fitMode?: string;
+  miigUrl?: string;
 };
+
+/* Everything the list and the filters read about a posting's fit, computed
+   from the same draft so a re-score after a longer description replaces all
+   of it together. The gap questions stay keyword-based until an AI gap check
+   runs during preparation. */
+export function fitFields(cv: CVContent | null | undefined, posting: FitPosting & { title: string }) {
+  const level = explicitSeniority(posting.title) ?? "mid";
+  const language = postingLanguage(posting.description) ?? "";
+  if (!cv) return { fitScore: null, fitMode: "", fitBreakdown: [], fitMatched: [], fitGaps: [], language, seniority: level };
+  const fit = fitScore(cv, posting);
+  return {
+    fitScore: fit.score,
+    fitMode: "keyword",
+    fitBreakdown: fit.breakdown,
+    fitMatched: fit.matched.slice(0, 12),
+    fitGaps: fit.missing.slice(0, 6).map((w) => ({
+      requirement: w,
+      level: "unclear",
+      verdict: "not-evidenced",
+      question: `The posting mentions "${w}" and your CV does not. Have you done this?`,
+    })),
+    language,
+    seniority: level,
+  };
+}
 
 /* One path for every way a job reaches the inbox: the scheduled search, the
    extension harvest and the automation API. A posting already tracked as an
@@ -34,7 +66,7 @@ type ExistingLead = {
 export async function ingestLeads(
   userId: string,
   drafts: LeadDraft[],
-  opts: { searchId?: string | null; cv?: CVContent | null; ingestKey?: string; excludeCompanies?: string[] } = {},
+  opts: { searchId?: string | null; cv?: CVContent | null; ingestKey?: string; excludeCompanies?: string[]; mergeOnly?: boolean } = {},
 ): Promise<IngestSummary> {
   await dbConnect();
   const summary: IngestSummary = { received: drafts.length, created: 0, merged: 0, tracked: 0, createdIds: [] };
@@ -58,7 +90,7 @@ export async function ingestLeads(
   const keys = [...new Set(drafts.map((d) => d.matchKey).filter(Boolean))];
   const existing = (await JobLead.find(
     { userId, $or: [{ identity: { $in: identities } }, { matchKey: { $in: keys } }] },
-    "identity matchKey description url otherUrls deadline",
+    "identity matchKey title description url otherUrls deadline city country remote fitMode miigUrl",
   ).lean()) as ExistingLead[];
   const byIdentity = new Map(existing.map((l) => [l.identity ?? "", l]));
   const byKey = new Map(existing.filter((l) => l.matchKey).map((l) => [l.matchKey!, l]));
@@ -81,8 +113,21 @@ export async function ingestLeads(
     const prior = byIdentity.get(draft.identity) ?? (draft.matchKey ? byKey.get(draft.matchKey) : undefined);
     if (prior) {
       const set: Record<string, unknown> = {};
-      if ((draft.description?.length ?? 0) > (prior.description?.length ?? 0)) set.description = draft.description;
+      if ((draft.description?.length ?? 0) > (prior.description?.length ?? 0)) {
+        set.description = draft.description;
+        set.language = postingLanguage(draft.description) ?? "";
+        if (opts.cv && prior.fitMode !== "ai") {
+          Object.assign(set, fitFields(opts.cv, {
+            title: prior.title || draft.title,
+            description: draft.description,
+            city: prior.city || draft.city,
+            country: prior.country || draft.country,
+            remote: prior.remote === true || draft.remote,
+          }));
+        }
+      }
       if (!prior.deadline && draft.deadline) set.deadline = draft.deadline;
+      if (draft.miigUrl && !prior.miigUrl) set.miigUrl = draft.miigUrl;
       const urls = [draft.url, draft.applyUrl].filter((u) => u && u !== prior.url && !(prior.otherUrls ?? []).includes(u));
       const update: Record<string, unknown> = {};
       if (Object.keys(set).length) update.$set = set;
@@ -91,8 +136,8 @@ export async function ingestLeads(
       summary.merged++;
       continue;
     }
+    if (opts.mergeOnly) continue;
 
-    const fit = opts.cv ? fitScore(opts.cv, draft.title, draft.description) : null;
     const res = await JobLead.updateOne(
       { userId, source: draft.source, externalId: draft.externalId },
       {
@@ -100,16 +145,7 @@ export async function ingestLeads(
           ...draft,
           userId,
           searchId: opts.searchId ?? null,
-          fitScore: fit ? fit.score : null,
-          fitMode: fit ? "keyword" : "",
-          fitGaps: fit
-            ? fit.missing.slice(0, 6).map((w) => ({
-                requirement: w,
-                level: "unclear",
-                verdict: "not-evidenced",
-                question: `The posting mentions "${w}" and your CV does not. Have you done this?`,
-              }))
-            : [],
+          ...fitFields(opts.cv, draft),
           status: "new",
           ingestKey: opts.ingestKey ?? "",
           firstSeenAt: new Date(),

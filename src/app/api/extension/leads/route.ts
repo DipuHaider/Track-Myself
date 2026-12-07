@@ -51,8 +51,8 @@ async function handle(req: Request) {
   const user = await getExtensionHuntUser(req);
   if ("error" in user) return NextResponse.json({ error: user.error }, { status: user.status });
 
-  const gate = await checkRateLimitDb({ key: `ext-harvest:user:${user.id}`, limit: 20, windowMs: 60 * 60 * 1000 });
-  if (!gate.ok) return tooMany(gate, "Twenty batches an hour.");
+  const gate = await checkRateLimitDb({ key: `ext-harvest:user:${user.id}`, limit: 40, windowMs: 60 * 60 * 1000 });
+  if (!gate.ok) return tooMany(gate, "Forty result pages an hour.");
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid batch" }, { status: 400 });

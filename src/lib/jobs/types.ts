@@ -1,4 +1,4 @@
-import type { LeadSource } from "@/lib/jobs/constants";
+import type { EmploymentType, LeadSource } from "@/lib/jobs/constants";
 
 export type SearchQuery = {
   keywords: string;
@@ -6,6 +6,8 @@ export type SearchQuery = {
   radiusKm: number;
   maxAgeDays: number;
   remote: boolean;
+  excludeAgencies?: boolean;
+  employmentTypes?: EmploymentType[];
 };
 
 export type RawLead = {
@@ -22,6 +24,7 @@ export type RawLead = {
   description?: string;
   salary?: string;
   remote?: boolean;
+  miigUrl?: string;
 };
 
 export type LeadDraft = Required<Omit<RawLead, "postedAt" | "deadline">> & {

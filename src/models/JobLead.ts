@@ -13,6 +13,16 @@ const GapSchema = new Schema(
   { _id: false },
 );
 
+const FitCriterionSchema = new Schema(
+  {
+    key: { type: String },
+    points: { type: Number },
+    max: { type: Number },
+    note: { type: String, maxlength: 200 },
+  },
+  { _id: false },
+);
+
 const JobLeadSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -37,7 +47,12 @@ const JobLeadSchema = new Schema(
     salary: { type: String, maxlength: 200, default: "" },
     remote: { type: Boolean, default: false },
     fitScore: { type: Number, min: 0, max: 100, default: null },
+    fitBreakdown: { type: [FitCriterionSchema], default: [] },
+    fitMatched: { type: [String], default: [] },
     fitGaps: { type: [GapSchema], default: [] },
+    language: { type: String, enum: ["de", "en", ""], default: "" },
+    seniority: { type: String, enum: ["junior", "mid", "senior", "lead", ""], default: "" },
+    miigUrl: { type: String, maxlength: 500, default: "" },
     fitMode: { type: String, enum: ["keyword", "ai", ""], default: "" },
     status: { type: String, enum: [...LEAD_STATUSES], default: "new" },
     statusChangedAt: { type: Date, default: () => new Date() },

@@ -5,6 +5,7 @@ import { purgePreviewCvFiles } from "@/lib/migrations/purgePreviewCvFiles";
 import { backfillDocumentApplicationId } from "@/lib/migrations/backfillDocumentApplicationId";
 import { backfillInterviewUserId } from "@/lib/migrations/backfillInterviewUserId";
 import { dropReminders } from "@/lib/migrations/dropReminders";
+import { rescoreOpenLeads } from "@/lib/migrations/rescoreOpenLeads";
 
 export type MigrationResult = Record<string, number | string | boolean | string[] | Record<string, string[]>>;
 
@@ -44,6 +45,10 @@ export const MIGRATIONS: Record<string, Migration> = {
   "drop-reminders": {
     description: "Drop the unused reminders collection.",
     run: dropReminders,
+  },
+  "rescore-open-leads": {
+    description: "Move open job leads to the five-part fit score and tag their level and language; reports how many clear the auto-prepare floor before and after.",
+    run: rescoreOpenLeads,
   },
 };
 

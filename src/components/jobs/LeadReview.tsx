@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { refreshLeads, useLead, type LeadFile } from "@/hooks/useJobHunt";
-import { DeadlineBadge, FitChip, LeadStatusBadge, postedLabel } from "@/components/jobs/LeadBadges";
+import { DeadlineBadge, FitBreakdown, FitChip, LeadStatusBadge, postedLabel } from "@/components/jobs/LeadBadges";
 import { SUBMISSION_METHODS } from "@/constants/applicationStatus";
 import type { LeadView } from "@/lib/jobs/leads";
 import Loading from "@/components/shared/Spinner";
@@ -104,6 +104,14 @@ export default function LeadReview({ id }: { id: string }) {
           <DeadlineBadge deadline={lead.deadline} />
           <span>Apply on {lead.platform}</span>
           {lead.salary && <span>{lead.salary}</span>}
+          {lead.miigUrl && (
+            <a href={lead.miigUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+              On Make it in Germany
+            </a>
+          )}
+        </div>
+        <div className="mt-3">
+          <FitBreakdown breakdown={lead.fitBreakdown} matched={lead.fitMatched} mode={lead.fitMode} />
         </div>
         {lead.error && <p className="alert alert-danger mt-3">{lead.error}</p>}
 

@@ -47,7 +47,7 @@ export async function runDailyJobHunt(now = new Date()): Promise<DailySummary> {
         continue;
       }
       const remaining = deadline - Date.now();
-      const hunt = await runHuntForUser(userId, { now, deadlineAt: Date.now() + Math.max(5_000, Math.min(remaining - REPORT_RESERVE_MS, 35_000)) });
+      const hunt = await runHuntForUser(userId, { now, scheduled: true, deadlineAt: Date.now() + Math.max(5_000, Math.min(remaining - REPORT_RESERVE_MS, 35_000)) });
       const settingsForUser = normaliseJobHunt(u.jobHunt);
       const autoPrepared = await autoPrepareForUser(
         { id: userId, role: u.role, plan: u.plan === "premium" ? "premium" : "free", status: u.status === "paused" ? "paused" : "active", email: u.email },

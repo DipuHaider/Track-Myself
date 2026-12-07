@@ -80,18 +80,18 @@ job-hunt report exist.
 
 | ID | Task | Src | Status | Notes |
 |---|---|---|---|---|
-| P1-1 | Make it in Germany preset on the Bundesagentur source: no temp agencies, no private placement; unskilled roles approximated by title | I | TODO | verify v6 parameter names live + fixture |
-| P1-2 | Make it in Germany badge and link per Bundesagentur lead (test whether MiiG job URLs take the BA reference number first) | I | TODO | `JobLead.miigUrl` |
-| P1-3 | Saved-search presets: Make it in Germany, LinkedIn search, XING search | I | TODO | `SavedSearches.tsx` |
-| P1-4 | Extension: regional LinkedIn/Indeed/XING domains; keep the regional host in Indeed links | R, A | TODO | manifest, `content.ts`, `harvest.ts` |
-| P1-5 | Extension: harvest up to 5 result pages by pressing the site's own Next, at human pace, stopping at login walls or captchas | D3 | TODO | |
-| P1-6 | Extension: "Run my saved searches" in visible tabs, started by a click | D3 | TODO | no background timer |
-| P1-7 | Extension: opening a job that is already a lead fills in its description and re-scores it | I | TODO | |
-| P1-8 | Extension 1.3.0 build and Chrome Web Store resubmission | — | TODO | owner submits; users re-consent to new hosts |
-| P1-9 | Search filters: up to 3 role keywords, employment type, seniority, posting language, remote mode, exclude agencies | I, G | TODO | each role keyword is another query inside the 35 s per-user budget |
-| P1-10 | Per-search cadence: daily or weekly (+ weekday) | I | TODO | |
-| P1-11 | Board views "New today", "This week", "All open" + filters (platform incl. Make it in Germany, min fit, posted within, remote, language) | I | TODO | `JobInbox.tsx`, `leads.ts` |
-| P1-12 | Explainable fit: weighted criteria with breakdown and matched/missing terms on card and lead page | G | TODO | re-score open leads; recheck `minFitForAutoPrepare` |
+| P1-1 | Make it in Germany preset on the Bundesagentur source: no temp agencies, no private placement; unskilled roles approximated by title | I | DONE | `baSearchParams()`; live check of `zeitarbeit`/`pav` still to run once |
+| P1-2 | Make it in Germany badge and link per Bundesagentur lead (test whether MiiG job URLs take the BA reference number first) | I | DONE | checked at run time: a link is kept only if the page names the BA reference (`miigListing()`) |
+| P1-3 | Saved-search presets: Make it in Germany, LinkedIn search, XING search | I | DONE | `SavedSearches.tsx`, `searchLinks.ts` |
+| P1-4 | Extension: regional LinkedIn/Indeed/XING domains; keep the regional host in Indeed links | R, A | DONE | `siteForHost()`, `indeedHost()` |
+| P1-5 | Extension: harvest up to 5 result pages by pressing the site's own Next, at human pace, stopping at login walls or captchas | D3 | DONE | "Send N pages"; run state in sessionStorage survives reloads |
+| P1-6 | Extension: "Run my saved searches" in visible tabs, started by a click | D3 | DONE | popup button; `/api/extension/searches` |
+| P1-7 | Extension: opening a job that is already a lead fills in its description and re-scores it | I | DONE | `/api/extension/leads/missing` + `/enrich` (merge-only ingest) |
+| P1-8 | Extension 1.3.0 build and Chrome Web Store resubmission | — | IN PROGRESS | built 1.3.0; owner submits to the Web Store; users re-consent to new hosts |
+| P1-9 | Search filters: up to 3 role keywords, employment type, seniority, posting language, remote mode, exclude agencies | I, G | DONE | `filters.ts`; each extra title is another query inside the 35 s per-user budget |
+| P1-10 | Per-search cadence: daily or weekly (+ weekday) | I | DONE | weekly searches look back at least 7 days |
+| P1-11 | Board views "New today", "This week", "All open" + filters (platform incl. Make it in Germany, min fit, posted within, remote, language) | I | DONE | `JobInbox.tsx`, `leadFilter()` |
+| P1-12 | Explainable fit: weighted criteria with breakdown and matched/missing terms on card and lead page | G | DONE | run the `rescore-open-leads` migration once and check its before/after floor counts |
 | P1-13 | More official sources: Arbeitnow, Greenhouse/Lever boards for watched companies, Adzuna other countries | D2, R | TODO | |
 | P1-14 | Import a job from a URL (guarded server fetch, schema.org JobPosting) | G | TODO | LinkedIn/XING → extension |
 | P1-15 | Paste a job description to prefill the application form | G | TODO | |

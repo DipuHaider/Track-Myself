@@ -1,12 +1,22 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
-import { JOB_SOURCES } from "@/lib/jobs/constants";
+import {
+  EMPLOYMENT_TYPES, JOB_SOURCES, POSTING_LANGUAGES, SEARCH_FREQUENCIES, SENIORITY_LEVELS,
+} from "@/lib/jobs/constants";
 
 const JobSearchSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true, trim: true, maxlength: 80 },
     keywords: { type: String, required: true, trim: true, maxlength: 200 },
+    roles: { type: [String], default: [] },
+    employmentTypes: { type: [String], enum: [...EMPLOYMENT_TYPES], default: [] },
+    seniority: { type: [String], enum: [...SENIORITY_LEVELS], default: [] },
+    languages: { type: [String], enum: [...POSTING_LANGUAGES], default: [] },
+    excludeAgencies: { type: Boolean, default: false },
+    skilledOnly: { type: Boolean, default: false },
+    frequency: { type: String, enum: [...SEARCH_FREQUENCIES], default: "daily" },
+    weekday: { type: Number, min: 0, max: 6, default: 1 },
     location: { type: String, trim: true, maxlength: 120, default: "" },
     radiusKm: { type: Number, min: 0, max: 200, default: 25 },
     remote: { type: Boolean, default: false },
