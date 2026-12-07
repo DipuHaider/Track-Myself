@@ -38,6 +38,7 @@ export async function runDailyJobHunt(now = new Date()): Promise<DailySummary> {
   for (const userId of ids) {
     if (Date.now() > deadline - REPORT_RESERVE_MS) break;
     processed++;
+    await User.updateOne({ _id: userId }, { $set: { jobHuntRunAt: now } }).catch(() => undefined);
     try {
       const u = (await User.findById(userId, "role plan status email jobHunt").lean()) as
         { role: Role; plan: string; status?: string; email?: string; jobHunt?: unknown } | null;

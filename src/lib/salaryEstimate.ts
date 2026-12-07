@@ -1,6 +1,6 @@
 import type { CVContent } from "@/types/cv";
 import { runAiJsonTask, type Actor } from "@/lib/ai/gateway";
-import { fence } from "@/lib/ai/prompt";
+import { fence, fenceFields } from "@/lib/ai/prompt";
 import { salaryEstimateSchema } from "@/lib/ai/schemas";
 import type { AICredential } from "@/lib/cv/ai/provider";
 
@@ -32,10 +32,12 @@ export function buildEstimatePrompt(role: EstimateRole, cv: CVContent): string {
     "- If the location is unknown, assume the country implied by the currency.",
     "- Never refuse; give your best estimate and keep the note factual.",
     "",
-    `Role: ${role.jobTitle}`,
-    role.companyName ? `Company: ${role.companyName}` : "",
-    role.location ? `Location: ${role.location}` : "",
-    `Candidate: ${latest ? `currently ${latest.title}` : "seniority unknown"}, about ${yearsOfExperience(cv)} years of experience`,
+    fenceFields("job_details", {
+      Role: role.jobTitle,
+      Company: role.companyName,
+      Location: role.location,
+      Candidate: `${latest ? `currently ${latest.title}` : "seniority unknown"}, about ${yearsOfExperience(cv)} years of experience`,
+    }),
     role.jobDescription ? `\n${fence("posting", role.jobDescription.slice(0, 6000))}` : "",
   ].filter((l) => l !== "").join("\n");
 }

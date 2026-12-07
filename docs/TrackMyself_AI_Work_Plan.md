@@ -1,3 +1,6 @@
+> **Open items now live in [`TRACKER-3.0.md`](TRACKER-3.0.md)** (A/B/C pack → Phase 2, triage history and
+> fuzzy matching → Phase 6, MCP → done for job hunt, remote transport in Phase 6).
+>
 > **Status as of 12 October 2026** (see docs/AUDIT-2026-10.md)
 >
 > | Plan item | Status |

@@ -77,6 +77,41 @@ export function postingIdentity(app: Application): string | null {
 
 export type DuplicateKind = "same-posting" | "same-role";
 
+export function roleKey(company: string, title: string): string {
+  const c = normaliseCompany(company);
+  const t = normaliseTitle(title);
+  return c && t ? `${c}|${t}` : "";
+}
+
+type DuplicateCandidate = {
+  companyName?: string;
+  jobTitle?: string;
+  jobPostUrl?: string;
+  additionalJobPostUrls?: string[];
+};
+
+function postingIdentities(app: DuplicateCandidate): string[] {
+  return [app.jobPostUrl, ...(app.additionalJobPostUrls ?? [])]
+    .map((url) => (url ? postingIdentity({ jobPostUrl: url } as Application) : null))
+    .filter((id): id is string => Boolean(id));
+}
+
+/* The same rule as the list badges below, used by the save-time 409. A shared
+   posting id (main or extra link) beats a matching company and title. */
+export function findDuplicateOf<T extends DuplicateCandidate>(
+  candidate: DuplicateCandidate,
+  rows: T[],
+): { row: T; kind: DuplicateKind } | null {
+  const ids = new Set(postingIdentities(candidate));
+  const key = roleKey(candidate.companyName ?? "", candidate.jobTitle ?? "");
+  let sameRole: T | null = null;
+  for (const row of rows) {
+    if (ids.size && postingIdentities(row).some((id) => ids.has(id))) return { row, kind: "same-posting" };
+    if (!sameRole && key && roleKey(row.companyName ?? "", row.jobTitle ?? "") === key) sameRole = row;
+  }
+  return sameRole ? { row: sameRole, kind: "same-role" } : null;
+}
+
 /* Candidates for the user to look at, never a merge. Two openings with one
    title at one company are a real thing, as are subsidiaries sharing a name, so
    nothing here may delete, combine or rewrite a record on its own. */
@@ -85,15 +120,12 @@ export function computeDuplicateGroups(applications: Application[]): Map<string,
   const byRole = new Map<string, string[]>();
 
   for (const app of applications) {
-    const posting = postingIdentity(app);
-    if (posting) {
+    for (const posting of new Set(postingIdentities(app))) {
       byPosting.set(posting, [...(byPosting.get(posting) ?? []), app._id]);
     }
 
-    const company = normaliseCompany(app.companyName ?? "");
-    const title = normaliseTitle(app.jobTitle ?? "");
-    if (!company && !title) continue;
-    const key = `${company}|${title}`;
+    const key = roleKey(app.companyName ?? "", app.jobTitle ?? "");
+    if (!key) continue;
     byRole.set(key, [...(byRole.get(key) ?? []), app._id]);
   }
 

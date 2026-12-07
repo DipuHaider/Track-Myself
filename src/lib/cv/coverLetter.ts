@@ -2,7 +2,7 @@ import type { CVContent, CVProject } from "@/types/cv";
 import type { AppInfo } from "@/lib/cv/docx/coverLetter";
 import { postingTerms } from "@/lib/ai/jobFit";
 import { runAiJsonTask, type Actor } from "@/lib/ai/gateway";
-import { fence } from "@/lib/ai/prompt";
+import { fence, fenceFields } from "@/lib/ai/prompt";
 import { coverLetterSchema } from "@/lib/ai/schemas";
 import type { AICredential } from "@/lib/cv/ai/provider";
 import type { CoverLetterText } from "@/lib/cv/letterLayout";
@@ -275,7 +275,7 @@ export function buildCoverLetterPrompt(c: CVContent, info: AppInfo, correction =
     '{"greeting": "...", "paragraphs": ["...", "..."], "projects": ["...", "..."], "closing": "..."}',
     "",
     "Structure:",
-    `- Paragraph 1: the role and company${info.platform ? ` and that it was advertised on ${info.platform}` : ""}, then one sentence on why this candidate fits what this company needs. Never open with "I am writing to".`,
+    `- Paragraph 1: the role and company${info.platform ? " and the platform it was advertised on" : ""}, then one sentence on why this candidate fits what this company needs. Never open with "I am writing to".`,
     "- Paragraphs 2-3: one paragraph for each of the one or two most relevant employers. Name the employer and the job title, and give two concrete achievements from the CV, with numbers where the CV has them, tied to what the posting asks for.",
     "- Paragraph 4: the skills from the posting the candidate actually has, and how they would use them in this role.",
     "- Last paragraph: a short call to action that says the CV is attached and, if the CV gives it, availability.",
@@ -287,14 +287,17 @@ export function buildCoverLetterPrompt(c: CVContent, info: AppInfo, correction =
     "- Introduce the candidate with the job title from the CV that best fits this posting and their years of experience. Do not copy the CV headline word for word.",
     "- Plain, confident, specific. Avoid: \"passionate\", \"proven track record\", \"dynamic team\", \"I am confident\", \"strong fit\", \"team player\", \"hit the ground running\".",
     "- Write in the same language as the job posting.",
-    `- Greeting: ${info.contactName ? `address ${info.contactName} by name` : "\"Dear Hiring Manager,\" (or the posting's language equivalent)"}.`,
+    `- Greeting: ${info.contactName ? "address the contact named in job_details by name" : "\"Dear Hiring Manager,\" (or the posting's language equivalent)"}.`,
     "- Closing: a short sign-off line such as \"Kind regards,\" without the name.",
     correction ? `- The candidate asked for these changes:\n${fence("correction", correction.slice(0, 2000))}` : "",
     "",
-    `Company: ${info.companyName}`,
-    `Role: ${info.jobTitle}`,
-    info.location ? `Location: ${info.location}` : "",
-    info.platform ? `Advertised on: ${info.platform}` : "",
+    fenceFields("job_details", {
+      Company: info.companyName,
+      Role: info.jobTitle,
+      Location: info.location,
+      "Advertised on": info.platform,
+      Contact: info.contactName,
+    }),
     "",
     fence("job_posting", posting || "(no posting text — write from the role title and the CV)"),
     "",

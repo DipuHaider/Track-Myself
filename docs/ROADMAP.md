@@ -1,5 +1,8 @@
 # Roadmap
 
+> **Superseded for planning by [`TRACKER-3.0.md`](TRACKER-3.0.md) (December 2026).** Every open item
+> below is scheduled, parked or marked R&D there. This file keeps the background and selection criteria.
+
 What is deliberately not in the codebase yet, with the criteria for adding it. Items are
 ordered by expected value; nothing here is a commitment.
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Application } from "@/types/application";
 import {
-  computeDuplicateGroups, computeDuplicateIds, isPossibleGhost, isWarmLead, normaliseCompany, normaliseTitle, postingIdentity,
+  computeDuplicateGroups, computeDuplicateIds, findDuplicateOf, isPossibleGhost, isWarmLead, normaliseCompany, normaliseTitle,
+  postingIdentity, roleKey,
 } from "@/lib/applicationFlags";
 
 const DAY = 86_400_000;
@@ -66,6 +67,46 @@ describe("duplicates", () => {
     expect(groups.get("c")).toBe("same-posting");
     expect(groups.get("d")).toBe("same-posting");
     expect(computeDuplicateIds(rows).has("e")).toBe(false);
+  });
+});
+
+describe("findDuplicateOf", () => {
+  const rows = [
+    app({ _id: "a", companyName: "Blotato GmbH", jobTitle: "Engineer" }),
+    app({ _id: "b", companyName: "Other", jobTitle: "Designer", additionalJobPostUrls: ["https://www.linkedin.com/jobs/view/77/"] }),
+  ];
+
+  it("agrees with the badges: a legal suffix or case change is the same role", () => {
+    const hit = findDuplicateOf({ companyName: "blotato", jobTitle: "engineer!" }, rows);
+    expect(hit?.row._id).toBe("a");
+    expect(hit?.kind).toBe("same-role");
+    const key = roleKey("blotato", "engineer!");
+    expect(computeDuplicateGroups([...rows, app({ _id: "z", companyName: "blotato", jobTitle: "engineer!" })]).get("z"))
+      .toBe("same-role");
+    expect(key).toBe(roleKey("Blotato GmbH", "Engineer"));
+  });
+
+  it("matches a shared posting id, including extra links, ahead of the role", () => {
+    const hit = findDuplicateOf(
+      { companyName: "Someone Else", jobTitle: "Engineer", jobPostUrl: "https://linkedin.com/jobs/view/77" },
+      rows,
+    );
+    expect(hit?.row._id).toBe("b");
+    expect(hit?.kind).toBe("same-posting");
+  });
+
+  it("badges share the extra-link rule", () => {
+    const groups = computeDuplicateGroups([
+      ...rows,
+      app({ _id: "c", companyName: "Third", jobTitle: "Writer", jobPostUrl: "https://www.linkedin.com/jobs/view/77" }),
+    ]);
+    expect(groups.get("b")).toBe("same-posting");
+    expect(groups.get("c")).toBe("same-posting");
+  });
+
+  it("keeps seniority apart and ignores empty names", () => {
+    expect(findDuplicateOf({ companyName: "Blotato", jobTitle: "Senior Engineer" }, rows)).toBeNull();
+    expect(findDuplicateOf({ companyName: "", jobTitle: "" }, [app({ companyName: "", jobTitle: "" })])).toBeNull();
   });
 });
 

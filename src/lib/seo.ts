@@ -9,7 +9,7 @@ export const SITE_TAGLINE =
   "Know exactly where every application stands";
 
 export const SITE_DESCRIPTION =
-  "Track every job application through ten pipeline stages, catch ghost listings and duplicates automatically, and export ATS, Europass and Designer CVs as real Word documents. Free browser tools for headshots, banners and PDFs — no upload required.";
+  "Track every job application through twelve pipeline stages, catch ghost listings and duplicates automatically, and export ATS, Europass and Designer CVs as real Word documents. Free browser tools for headshots, banners and PDFs — no upload required.";
 
 export const PUBLIC_ROUTES = [
   { path: "/", priority: 1.0, changeFrequency: "weekly" as const },

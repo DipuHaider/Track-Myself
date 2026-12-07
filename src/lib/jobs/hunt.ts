@@ -159,9 +159,14 @@ export async function runHuntForUser(
   return summary;
 }
 
+/* Least recently served first, so when one 60-second pass cannot reach every
+   account, the ones left over go first tomorrow instead of being skipped every
+   day. Accounts never served (null) sort ahead of everyone. */
 export async function jobHuntEnabledUserIds(): Promise<string[]> {
   await dbConnect();
-  const rows = (await User.find({ "jobHunt.enabled": true, status: "active", deletingAt: null }, "_id jobHunt").lean()) as
+  const rows = (await User.find({ "jobHunt.enabled": true, status: "active", deletingAt: null }, "_id jobHunt")
+    .sort({ jobHuntRunAt: 1, _id: 1 })
+    .lean()) as
     { _id: { toString(): string }; jobHunt?: unknown }[];
   return rows.filter((r) => normaliseJobHunt(r.jobHunt).enabled).map((r) => r._id.toString());
 }

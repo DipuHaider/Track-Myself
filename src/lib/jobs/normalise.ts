@@ -1,4 +1,4 @@
-import { normaliseCompany, normaliseTitle, postingIdentity } from "@/lib/applicationFlags";
+import { postingIdentity, roleKey } from "@/lib/applicationFlags";
 import { splitLocation } from "@/lib/applicationLocation";
 import type { Application } from "@/types/application";
 import type { LeadDraft, RawLead } from "@/lib/jobs/types";
@@ -48,9 +48,7 @@ export function cleanTitle(raw: string): string {
 }
 
 export function matchKeyFor(company: string, title: string): string {
-  const c = normaliseCompany(company);
-  const t = normaliseTitle(title);
-  return c && t ? `${c}|${t}` : "";
+  return roleKey(company, title);
 }
 
 export function identityFor(urls: (string | undefined | null)[], fallback: string): string {

@@ -42,8 +42,9 @@ application, tailored documents without a design tool, and a nudge when somethin
 
 ## Out of scope for now
 
-Payments provider (abstraction only — see `docs/ROADMAP.md`), teams, i18n, email digests, 2FA,
-MCP.
+Teams and i18n. Payments provider, email digests, 2FA and a remote MCP transport are scheduled in
+[`TRACKER-3.0.md`](TRACKER-3.0.md), which holds the 3.0 plan (job board, apply pack, Career Advisor,
+interview coach); the local MCP server already ships for job hunt.
 
 ## Architecture constraints
 

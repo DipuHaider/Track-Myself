@@ -21,7 +21,7 @@ import {
 import SubmissionMethodPicker from "@/components/applications/SubmissionMethodPicker";
 import type { Application, ApplicationContact, SalaryExpectation } from "@/types/application";
 import { formatLocation, splitLocation } from "@/lib/applicationLocation";
-import { isWarmLead, normaliseCompany } from "@/lib/applicationFlags";
+import { isWarmLead, normaliseCompany, roleKey } from "@/lib/applicationFlags";
 import {
   SALARY_TYPES, SALARY_TYPE_LABELS, editableAmount, formatSalary, hasSalaryAmount, isValidAmount, isValidRange,
   parseAmount, type SalaryType,
@@ -346,13 +346,12 @@ export default function ApplicationFormModal({
 
   const duplicateWarnings = useMemo(() => {
     if (!applications || !form.companyName || !form.jobTitle) return [];
-    const cn = form.companyName.toLowerCase().trim();
-    const jt = form.jobTitle.toLowerCase().trim();
+    const key = roleKey(form.companyName, form.jobTitle);
+    if (!key) return [];
     return applications.filter(
       (a) =>
         (!application || a._id !== application._id) &&
-        a.companyName.toLowerCase().trim() === cn &&
-        a.jobTitle.toLowerCase().trim() === jt,
+        roleKey(a.companyName, a.jobTitle) === key,
     );
   }, [applications, form.companyName, form.jobTitle, application]);
 

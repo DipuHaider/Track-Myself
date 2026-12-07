@@ -65,7 +65,7 @@ Then open <http://localhost:3000>.
 | `BILLING_PROVIDER` / `BILLING_WEBHOOK_SECRET` | no | `manual` (default) until a payment adapter exists. |
 | `NEXT_PUBLIC_PREMIUM_PRICE`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_UPGRADE_PAY_URL` | no | Pricing-page copy, support address, optional Payoneer payment link. |
 | `DEV_INSECURE_TLS` | dev only | `1` disables TLS verification for corporate inspection proxies. Ignored in production. |
-| `WEB3FORMS_ACCESS_KEY` | no | Fallback issue-report delivery when Resend is unset. `NEXT_PUBLIC_WEB3FORMS_KEY` is deprecated. |
+| `WEB3FORMS_ACCESS_KEY` | no | Fallback issue-report delivery when Resend is unset. The old `NEXT_PUBLIC_WEB3FORMS_KEY` name is no longer read. |
 
 `npm run check:env` fails when the code reads a variable `.env.example` does not document.
 

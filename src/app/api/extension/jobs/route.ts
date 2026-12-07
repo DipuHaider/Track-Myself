@@ -14,10 +14,7 @@ import { getExtensionUser } from "@/lib/extensionAuth";
 import { withCors } from "@/lib/extensionCors";
 import { checkRateLimitDb } from "@/lib/rateLimitStore";
 import { tooMany } from "@/lib/api/respond";
-
-function escapeRegex(s: string) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+import { findExistingApplication } from "@/lib/applicationDuplicates";
 
 export async function OPTIONS(req: Request) {
   return withCors(req, new NextResponse(null, { status: 204 }));
@@ -58,11 +55,12 @@ async function handlePost(req: Request) {
     );
   }
 
-  const existing = await Application.findOne({
-    userId:      user.id,
-    companyName: { $regex: `^${escapeRegex(companyName)}$`, $options: "i" },
-    jobTitle:    { $regex: `^${escapeRegex(jobTitle)}$`,    $options: "i" },
-  }).select("_id companyName jobTitle").lean();
+  const found = await findExistingApplication(user.id, {
+    companyName,
+    jobTitle,
+    jobPostUrl: typeof body.jobPostUrl === "string" ? body.jobPostUrl : "",
+  });
+  const existing = found ? { _id: found._id, companyName: found.companyName, jobTitle: found.jobTitle } : null;
 
   if (existing) {
     return NextResponse.json({ error: "duplicate", existing }, { status: 409 });

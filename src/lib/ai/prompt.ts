@@ -18,6 +18,13 @@ export function fence(name: string, text: string | null | undefined): string {
   return `<data name="${safeName}">\n${body}\n</data>`;
 }
 
+export function fenceFields(name: string, fields: Record<string, string | number | null | undefined>): string {
+  const lines = Object.entries(fields)
+    .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
+    .map(([k, v]) => `${k}: ${String(v).replace(/\s+/g, " ").trim()}`);
+  return fence(name, lines.join("\n"));
+}
+
 export function repairPrompt(schemaHint: string, previous: string): string {
   return [
     "Your previous reply was not valid for the required format.",

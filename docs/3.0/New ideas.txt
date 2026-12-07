@@ -1,0 +1,3 @@
+1. a full job tracker from LinkedIn, Make-in-it-germany.com, Xing.com and others possibly of different selected roles and other filters and Jobs will be showing in a New Jobs Tracker Lists consists of newly (Per weekly and Daily Updated) posted Jobs and View details and Apply with all the current CV generation as per Jobs requirement, Resume Generation, Cover Letter etc.
+2. Carrer Advisor a full automated carrer guide and a  dedicated Dashboard and modules to help ones.
+3.  

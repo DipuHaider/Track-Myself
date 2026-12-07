@@ -42,7 +42,7 @@ export default function TrendingSection() {
             The pipeline
           </p>
           <h2 className="mt-3 text-3xl font-bold" style={{ textWrap: "balance" }}>
-            Ten stages, because
+            Twelve stages, because
             <br />
             &ldquo;applied&rdquo; is not a status.
           </h2>

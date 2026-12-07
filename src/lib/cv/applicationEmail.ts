@@ -2,7 +2,7 @@ import type { CVContent } from "@/types/cv";
 import type { AppInfo } from "@/lib/cv/docx/coverLetter";
 import { postingTerms } from "@/lib/ai/jobFit";
 import { runAiJsonTask, type Actor } from "@/lib/ai/gateway";
-import { fence } from "@/lib/ai/prompt";
+import { fence, fenceFields } from "@/lib/ai/prompt";
 import { applicationEmailSchema } from "@/lib/ai/schemas";
 import {
   allSkills, featuredRoles, greetingFor, introPhrase, pickProjects, roleParts, sentence, yearsOfExperience,
@@ -118,7 +118,7 @@ export function buildEmailPrompt(c: CVContent, info: AppInfo, correction = ""): 
     "",
     "Structure of the body (plain text, blank line between blocks):",
     `1. Greeting.`,
-    `2. One or two sentences: applying for the role at the company${info.platform ? `, advertised on ${info.platform}` : ""}; CV and cover letter attached.`,
+    `2. One or two sentences: applying for the role at the company${info.platform ? ", and where it was advertised" : ""}; CV and cover letter attached.`,
     "3. Two or three sentences: who the candidate is, one concrete achievement from the CV (with a number if the CV has one) that matches the posting, and the matching skills.",
     "4. Optional: \"Relevant work:\" followed by 2-3 lines starting with \"- \", each a CV project with its link or a few words on what it is. Omit the block if no CV project fits.",
     "5. One sentence inviting a conversation, plus availability if the CV gives it.",
@@ -132,14 +132,18 @@ export function buildEmailPrompt(c: CVContent, info: AppInfo, correction = ""): 
     "- A short, specific covering email; do not repeat the cover letter.",
     "- Avoid: \"I am writing to\", \"passionate\", \"proven track record\", \"dynamic team\", \"I am confident\", \"strong fit\".",
     "- Write in the same language as the job posting.",
-    `- Greeting: ${info.contactName ? `address ${info.contactName} by name` : "\"Dear Hiring Manager,\" (or the posting's language equivalent)"}.`,
-    `- End with a sign-off line, then this signature exactly:\n${signature(c)}`,
+    `- Greeting: ${info.contactName ? "address the contact named in job_details by name" : "\"Dear Hiring Manager,\" (or the posting's language equivalent)"}.`,
+    "- End with a sign-off line, then the text of the signature block exactly, without its tags:",
+    fence("signature", signature(c)),
     correction ? `- The candidate asked for these changes:\n${fence("correction", correction.slice(0, 2000))}` : "",
     "",
-    `Company: ${info.companyName}`,
-    `Role: ${info.jobTitle}`,
-    info.location ? `Location: ${info.location}` : "",
-    info.platform ? `Found on: ${info.platform}` : "",
+    fenceFields("job_details", {
+      Company: info.companyName,
+      Role: info.jobTitle,
+      Location: info.location,
+      "Found on": info.platform,
+      Contact: info.contactName,
+    }),
     "",
     fence("job_posting", posting || "(no posting text — write from the role title and the CV)"),
     "",

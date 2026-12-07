@@ -1,5 +1,5 @@
 import { runAiJsonTask, type Actor } from "@/lib/ai/gateway";
-import { fence } from "@/lib/ai/prompt";
+import { fence, fenceFields } from "@/lib/ai/prompt";
 import { interviewQuestionsSchema } from "@/lib/ai/schemas";
 import type { AICredential } from "@/lib/cv/ai/provider";
 import { QUESTION_SECTIONS, type QuestionSection } from "@/lib/interview/bank";
@@ -21,8 +21,7 @@ export async function aiQuestions(opts: {
 
   const prompt = `You are preparing a candidate for a job interview.
 
-Role: ${opts.jobTitle}
-Company: ${opts.companyName}
+${fenceFields("job_details", { Role: opts.jobTitle, Company: opts.companyName })}
 ${description ? fence("job_description", description) : "No job description was supplied."}
 
 Write ${AI_TARGET} interview questions an interviewer would realistically ask for THIS role.

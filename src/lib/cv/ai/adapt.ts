@@ -78,27 +78,31 @@ export function buildTailorPrompt(
 THE CANDIDATE REVIEWED YOUR PREVIOUS VERSION AND ASKED FOR THIS
 ${fence("correction", opts.correction.trim().slice(0, CORRECTION_MAX))}
 
-${opts.previousSummary?.trim() ? `Your previous summary was:\n${opts.previousSummary.trim()}\n` : ""}
+${opts.previousSummary?.trim() ? `Your previous summary was:\n${fence("previous_summary", opts.previousSummary.trim())}\n` : ""}
 Revise that version to address the request. Keep everything they did not ask you to change.
 `
     : "";
+
+  const cvText = [
+    `Name: ${content.name || "N/A"}`,
+    `Positioning: ${content.positioning || "N/A"}`,
+    `Summary: ${content.summary || "N/A"}`,
+    "",
+    "Experience:",
+    experienceText || "N/A",
+    "",
+    "Skill groups:",
+    skillsText || "N/A",
+    "",
+    `Education: ${content.education.map((e) => `${e.degree}, ${e.school} (${e.dates})`).join("; ") || "N/A"}`,
+    `Languages: ${content.languages.map((l) => `${l.name} (${l.level})`).join(", ") || "N/A"}`,
+  ].join("\n");
 
   return `You are an expert CV writer. Tailor the candidate's CV to the job description below.
 Keep every fact accurate — reframe and reorder existing information only. Do not invent experience.
 
 CANDIDATE CV
-Name: ${content.name || "N/A"}
-Positioning: ${content.positioning || "N/A"}
-Summary: ${content.summary || "N/A"}
-
-Experience:
-${experienceText || "N/A"}
-
-Skill groups:
-${skillsText || "N/A"}
-
-Education: ${content.education.map((e) => `${e.degree}, ${e.school} (${e.dates})`).join("; ") || "N/A"}
-Languages: ${content.languages.map((l) => `${l.name} (${l.level})`).join(", ") || "N/A"}
+${fence("candidate_cv", cvText)}
 
 JOB DESCRIPTION
 ${fence("job_description", jobDescription.trim())}

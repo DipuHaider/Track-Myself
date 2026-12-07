@@ -70,7 +70,7 @@ export default async function OpengraphImage() {
         </div>
 
         <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 30, marginTop: 34, maxWidth: 900 }}>
-          Ten pipeline stages · ghost-job flags · ATS, Europass and Designer CVs in real Word
+          Twelve pipeline stages · ghost-job flags · ATS, Europass and Designer CVs in real Word
         </div>
 
         <div style={{ display: "flex", gap: 14, marginTop: 46 }}>

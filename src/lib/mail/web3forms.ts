@@ -5,10 +5,8 @@ const TIMEOUT_MS = 8000;
 const ATTEMPTS = 3;
 const BACKOFF_MS = [0, 1000, 3000];
 
-/* Prefer the unprefixed name: NEXT_PUBLIC_* is inlined at build time, so a key
-   added or rotated after the build is invisible to the running server. */
 function accessKey() {
-  return (process.env.WEB3FORMS_ACCESS_KEY || process.env.NEXT_PUBLIC_WEB3FORMS_KEY || "").trim();
+  return (process.env.WEB3FORMS_ACCESS_KEY ?? "").trim();
 }
 
 export function web3formsConfigured() {

@@ -8,6 +8,7 @@ import { requireActiveAuth } from "@/lib/serverAuth";
 import { purgeExpiredApplications } from "@/lib/applicationTrash";
 import { APPLICATION_STATUSES } from "@/constants/applicationStatus";
 import { computeDuplicateGroups, isPossibleGhost, isWarmLead } from "@/lib/applicationFlags";
+import { findExistingApplication } from "@/lib/applicationDuplicates";
 import { envelope, parsePage } from "@/lib/pagination";
 import { checkRateLimitDb } from "@/lib/rateLimitStore";
 import { tooMany } from "@/lib/api/respond";
@@ -120,11 +121,11 @@ export async function POST(req: Request) {
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
 
   if (!body.force) {
-    const existing = await Application.findOne({
-      userId,
-      companyName: { $regex: `^${escapeRegex(body.companyName ?? "")}$`, $options: "i" },
-      jobTitle:    { $regex: `^${escapeRegex(body.jobTitle ?? "")}$`,    $options: "i" },
-    }).select("_id companyName jobTitle appliedDate applicationStatus").lean();
+    const existing = await findExistingApplication(userId, {
+      companyName: typeof body.companyName === "string" ? body.companyName : "",
+      jobTitle: typeof body.jobTitle === "string" ? body.jobTitle : "",
+      jobPostUrl: typeof body.jobPostUrl === "string" ? body.jobPostUrl : "",
+    });
 
     if (existing) {
       return NextResponse.json({ error: "duplicate", existing }, { status: 409 });

@@ -32,7 +32,7 @@ export const FAQ: FaqItem[] = [
     id: "what-is-it",
     category: "Getting started",
     q: "What is TrackMyself?",
-    a: "A job application tracker. You record the roles you have applied for, move them through ten pipeline stages, keep every CV and cover letter in one library, and generate tailored documents per application. It also includes six browser tools for the fiddly parts of applying — headshots, banners, PDFs and job-ad analysis.",
+    a: "A job application tracker. You record the roles you have applied for, move them through twelve pipeline stages, keep every CV and cover letter in one library, and generate tailored documents per application. It also includes six browser tools for the fiddly parts of applying — headshots, banners, PDFs and job-ad analysis.",
     links: [{ label: "See the pipeline", href: "/#trending" }],
   },
   {
@@ -65,8 +65,8 @@ export const FAQ: FaqItem[] = [
   {
     id: "ten-stages",
     category: "Tracking",
-    q: "What are the ten stages?",
-    a: "Wishlist, Not Completed, Submitted, No Response, Interview Scheduled, four Active rounds (Written, HR, Technical, Cultural Fit), Offer Received and Rejected. The four Active rounds are separate on purpose — a technical round and a culture interview are not the same signal, and collapsing them loses the pattern.",
+    q: "What are the twelve stages?",
+    a: "Wishlist, Not Completed, Submitted, No Response, Interview Scheduled, four Active rounds (Written, HR, Technical, Cultural Fit), Offer Received, Rejected and Withdrawn. The form groups the four Active rounds under one \"Active\" choice with a stage list, but they are stored separately on purpose — a technical round and a culture interview are not the same signal, and collapsing them loses the pattern.",
   },
   {
     id: "ghost-jobs",
