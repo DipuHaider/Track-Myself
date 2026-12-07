@@ -1,7 +1,7 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
 import {
-  EMPLOYMENT_TYPES, JOB_SOURCES, POSTING_LANGUAGES, SEARCH_FREQUENCIES, SENIORITY_LEVELS,
+  ADZUNA_COUNTRIES, EMPLOYMENT_TYPES, JOB_SOURCES, POSTING_LANGUAGES, SEARCH_FREQUENCIES, SENIORITY_LEVELS,
 } from "@/lib/jobs/constants";
 
 const JobSearchSchema = new Schema(
@@ -15,6 +15,7 @@ const JobSearchSchema = new Schema(
     languages: { type: [String], enum: [...POSTING_LANGUAGES], default: [] },
     excludeAgencies: { type: Boolean, default: false },
     skilledOnly: { type: Boolean, default: false },
+    adzunaCountry: { type: String, enum: [...ADZUNA_COUNTRIES], default: "de" },
     frequency: { type: String, enum: [...SEARCH_FREQUENCIES], default: "daily" },
     weekday: { type: Number, min: 0, max: 6, default: 1 },
     location: { type: String, trim: true, maxlength: 120, default: "" },

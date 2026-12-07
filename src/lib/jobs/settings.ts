@@ -1,3 +1,5 @@
+import { COMPANY_BOARDS_MAX, COMPANY_BOARD_PROVIDERS, type CompanyBoardProvider } from "@/lib/jobs/constants";
+
 export const TARGET_PLATFORMS = ["linkedin", "xing", "stepstone", "other"] as const;
 export type TargetPlatform = (typeof TARGET_PLATFORMS)[number];
 
@@ -26,6 +28,8 @@ export type WebhookSettings = {
   lastAt: string | null;
 };
 
+export type CompanyBoard = { provider: CompanyBoardProvider; slug: string; label: string };
+
 export type JobHuntSettings = {
   enabled: boolean;
   dailyTargets: Record<TargetPlatform, number>;
@@ -34,6 +38,7 @@ export type JobHuntSettings = {
   reportEmail: boolean;
   applicant: ApplicantFacts;
   screeningAnswers: ScreeningAnswer[];
+  companyBoards: CompanyBoard[];
   webhook: WebhookSettings;
 };
 
@@ -56,8 +61,35 @@ export const JOB_HUNT_DEFAULTS: JobHuntSettings = {
     linkedinUrl: "", websiteUrl: "",
   },
   screeningAnswers: [],
+  companyBoards: [],
   webhook: { url: "", events: [], sealed: null, last4: "", lastStatus: "", lastAt: null },
 };
+
+/* Accepts a pasted board link (boards.greenhouse.io/n26, jobs.lever.co/acme)
+   or a bare name. */
+export function boardSlug(raw: string): string {
+  const v = (raw ?? "").trim();
+  const fromUrl = v.match(/(?:greenhouse\.io|lever\.co)\/([a-z0-9-]+)/i)?.[1];
+  const slug = (fromUrl ?? v).toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{0,79}$/.test(slug) ? slug : "";
+}
+
+function companyBoardsFrom(v: unknown): CompanyBoard[] {
+  const out: CompanyBoard[] = [];
+  const seen = new Set<string>();
+  for (const raw of Array.isArray(v) ? v : []) {
+    const b = (raw ?? {}) as Record<string, unknown>;
+    const provider = b.provider;
+    const slug = boardSlug(str(b.slug, 200));
+    if (!(COMPANY_BOARD_PROVIDERS as readonly unknown[]).includes(provider) || !slug) continue;
+    const key = `${provider}:${slug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ provider: provider as CompanyBoardProvider, slug, label: str(b.label, 80) });
+    if (out.length >= COMPANY_BOARDS_MAX) break;
+  }
+  return out;
+}
 
 function str(v: unknown, max: number): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -110,6 +142,7 @@ export function normaliseJobHunt(raw: unknown): JobHuntSettings {
       APPLICANT_KEYS.map((k) => [k, str(applicant[k], k.endsWith("Url") ? 300 : 120)]),
     ) as ApplicantFacts,
     screeningAnswers,
+    companyBoards: companyBoardsFrom(v.companyBoards),
     webhook: {
       url: str(webhook.url, 500),
       events,
@@ -143,6 +176,7 @@ export function mergeClientPatch(current: JobHuntSettings, patch: unknown): JobH
     dailyTargets: { ...current.dailyTargets, ...((p.dailyTargets as object) ?? {}) },
     applicant: { ...current.applicant, ...((p.applicant as object) ?? {}) },
     screeningAnswers: Array.isArray(p.screeningAnswers) ? p.screeningAnswers : current.screeningAnswers,
+    companyBoards: Array.isArray(p.companyBoards) ? p.companyBoards : current.companyBoards,
     webhook: {
       ...current.webhook,
       url: typeof pw.url === "string" ? pw.url : current.webhook.url,

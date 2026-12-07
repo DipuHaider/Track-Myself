@@ -4,15 +4,17 @@ import JobLead from "@/models/JobLead";
 import User from "@/models/User";
 import { resolveGenerationContent } from "@/lib/cv/generatePipeline";
 import { searchBa, baDetail, miigListing } from "@/lib/jobs/sources/ba";
-import { searchAdzuna } from "@/lib/jobs/sources/adzuna";
+import { adzunaCountry, searchAdzuna } from "@/lib/jobs/sources/adzuna";
+import { searchArbeitnow } from "@/lib/jobs/sources/arbeitnow";
+import { fetchCompanyBoard } from "@/lib/jobs/sources/companyBoards";
 import { toLeadDraft, withinAge } from "@/lib/jobs/normalise";
 import { ingestLeads, expireLeads } from "@/lib/jobs/ingest";
-import { normaliseJobHunt } from "@/lib/jobs/settings";
+import { normaliseJobHunt, type CompanyBoard } from "@/lib/jobs/settings";
 import { emitLeadsCreated } from "@/lib/jobs/events";
 import {
-  applySearchFilters, dueOnScheduledRun, effectiveMaxAge, queryKeywords, type SearchFilters,
+  applySearchFilters, dueOnScheduledRun, effectiveMaxAge, queryKeywords, titleMatches, type SearchFilters,
 } from "@/lib/jobs/filters";
-import type { EmploymentType } from "@/lib/jobs/constants";
+import type { AdzunaCountry, EmploymentType } from "@/lib/jobs/constants";
 import type { LeadDraft, RawLead, SearchQuery, SourceResult } from "@/lib/jobs/types";
 import type { CVContent } from "@/types/cv";
 import type { Role } from "@/lib/permissions";
@@ -45,6 +47,7 @@ type SearchRow = SearchFilters & {
   excludeCompanies?: string[];
   excludeAgencies?: boolean;
   employmentTypes?: EmploymentType[];
+  adzunaCountry?: AdzunaCountry;
 };
 
 async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>) {
@@ -95,10 +98,64 @@ async function enrichBa(userId: string, raws: RawLead[], deadlineAt: number): Pr
 }
 
 async function searchSources(sources: string[], q: SearchQuery): Promise<SourceResult[]> {
+  const none: SourceResult = { leads: [], errors: [] };
   return Promise.all([
-    sources.includes("ba") ? searchBa(q) : Promise.resolve({ leads: [], errors: [] }),
-    sources.includes("adzuna") ? searchAdzuna(q) : Promise.resolve({ leads: [], errors: [] }),
+    sources.includes("ba") ? searchBa(q) : Promise.resolve(none),
+    sources.includes("adzuna") ? searchAdzuna(q) : Promise.resolve(none),
+    sources.includes("arbeitnow") ? searchArbeitnow(q) : Promise.resolve(none),
   ]);
+}
+
+/* A company board lists every open role at that company, so its postings are
+   kept only when they match one of the active searches' titles; they are
+   filed under that search and pass through its filters. */
+export function matchBoardPostings(
+  drafts: LeadDraft[],
+  searches: (SearchFilters & { _id: { toString(): string }; remote?: boolean })[],
+): Map<string, LeadDraft[]> {
+  const out = new Map<string, LeadDraft[]>();
+  for (const draft of drafts) {
+    const search = searches.find((s) => titleMatches(draft.title, queryKeywords(s)) && (!s.remote || draft.remote));
+    if (!search) continue;
+    const id = search._id.toString();
+    out.set(id, [...(out.get(id) ?? []), draft]);
+  }
+  return out;
+}
+
+async function huntCompanyBoards(
+  userId: string,
+  boards: CompanyBoard[],
+  searches: SearchRow[],
+  cv: CVContent | null,
+  now: Date,
+  deadlineAt: number,
+  summary: HuntSummary,
+) {
+  if (!boards.length || !searches.length) return;
+  const drafts: LeadDraft[] = [];
+  for (const board of boards) {
+    if (Date.now() > deadlineAt) {
+      summary.cutShort = true;
+      break;
+    }
+    const res = await fetchCompanyBoard(board.provider, board.slug, board.label);
+    summary.errors.push(...res.errors);
+    drafts.push(...res.leads.map((r) => toLeadDraft(r, now)).filter((d): d is LeadDraft => d !== null));
+  }
+  for (const [searchId, matched] of matchBoardPostings(drafts, searches)) {
+    const search = searches.find((s) => s._id.toString() === searchId)!;
+    const fresh = matched.filter((d) => withinAge(d.postedAt, effectiveMaxAge(search), now));
+    summary.tooOld += matched.length - fresh.length;
+    const { kept, dropped } = applySearchFilters(fresh, search);
+    summary.filtered += dropped;
+    const res = await ingestLeads(userId, kept, { searchId, cv, excludeCompanies: search.excludeCompanies });
+    summary.received += res.received;
+    summary.created += res.created;
+    summary.merged += res.merged;
+    summary.tracked += res.tracked;
+    summary.createdIds.push(...res.createdIds);
+  }
 }
 
 /* The same posting comes back once per keyword that matches it; keep the
@@ -147,6 +204,7 @@ export async function runHuntForUser(
       remote: search.remote === true,
       excludeAgencies: search.excludeAgencies === true,
       employmentTypes: search.employmentTypes ?? [],
+      adzunaCountry: adzunaCountry(search.adzunaCountry),
     };
 
     const results: SourceResult[] = [];
@@ -198,6 +256,9 @@ export async function runHuntForUser(
       },
     );
   }
+
+  const due = opts.scheduled ? searches.filter((s) => dueOnScheduledRun(s, now)) : searches;
+  await huntCompanyBoards(userId, normaliseJobHunt(user.jobHunt).companyBoards, due, cv, now, deadlineAt, summary);
 
   summary.expired = await expireLeads(userId, now);
   await emitLeadsCreated(userId, summary.createdIds, "search").catch(() => undefined);

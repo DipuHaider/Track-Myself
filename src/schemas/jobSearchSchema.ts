@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  EMPLOYMENT_TYPES, JOB_SOURCES, POSTING_LANGUAGES, SEARCH_FREQUENCIES, SEARCH_ROLES_MAX, SENIORITY_LEVELS,
+  ADZUNA_COUNTRIES, EMPLOYMENT_TYPES, JOB_SOURCES, POSTING_LANGUAGES, SEARCH_FREQUENCIES, SEARCH_ROLES_MAX, SENIORITY_LEVELS,
 } from "@/lib/jobs/constants";
 
 const SEARCH_URL_HOSTS = /(^|\.)(linkedin\.com|xing\.com|stepstone\.de)$/i;
@@ -27,6 +27,7 @@ export const jobSearchSchema = z.object({
   languages: z.array(z.enum(POSTING_LANGUAGES)).max(POSTING_LANGUAGES.length).default([]),
   excludeAgencies: z.boolean().default(false),
   skilledOnly: z.boolean().default(false),
+  adzunaCountry: z.enum(ADZUNA_COUNTRIES).default("de"),
   frequency: z.enum(SEARCH_FREQUENCIES).default("daily"),
   weekday: z.number().int().min(0).max(6).default(1),
   location: z.string().trim().max(120).default(""),

@@ -92,9 +92,9 @@ job-hunt report exist.
 | P1-10 | Per-search cadence: daily or weekly (+ weekday) | I | DONE | weekly searches look back at least 7 days |
 | P1-11 | Board views "New today", "This week", "All open" + filters (platform incl. Make it in Germany, min fit, posted within, remote, language) | I | DONE | `JobInbox.tsx`, `leadFilter()` |
 | P1-12 | Explainable fit: weighted criteria with breakdown and matched/missing terms on card and lead page | G | DONE | run the `rescore-open-leads` migration once and check its before/after floor counts |
-| P1-13 | More official sources: Arbeitnow, Greenhouse/Lever boards for watched companies, Adzuna other countries | D2, R | TODO | |
-| P1-14 | Import a job from a URL (guarded server fetch, schema.org JobPosting) | G | TODO | LinkedIn/XING → extension |
-| P1-15 | Paste a job description to prefill the application form | G | TODO | |
+| P1-13 | More official sources: Arbeitnow, Greenhouse/Lever boards for watched companies, Adzuna other countries | D2, R | DONE | `sources/arbeitnow.ts`, `sources/companyBoards.ts` (Settings → Job hunt), Adzuna country per search; payload shapes from the providers' docs, re-check after deploy (this network blocks them) |
+| P1-14 | Import a job from a URL (guarded server fetch, schema.org JobPosting) | G | DONE | `urlImport.ts`, `/api/applications/import-url`; "Import" beside the job link; LinkedIn/XING → extension |
+| P1-15 | Paste a job description to prefill the application form | G | DONE | `pastedPosting.ts`, labels and copied board headers only; AI extraction not added (follow-up if the plain parse misses too often) |
 
 ## Phase 2 — Apply pack (in-app workflow)
 

@@ -102,6 +102,17 @@ export function looksUnskilled(title: string): boolean {
   return UNSKILLED.test(title ?? "");
 }
 
+/* For sources that cannot search by keyword (Arbeitnow, company boards):
+   every word of one of the search's titles must appear in the posting's
+   title or tags. */
+export function titleMatches(title: string, keywords: string[], extra = ""): boolean {
+  const hay = `${title} ${extra}`.toLowerCase();
+  return keywords.some((kw) => {
+    const words = kw.toLowerCase().split(/[^a-z0-9+#äöüß]+/).filter((w) => w.length >= 2);
+    return words.length > 0 && words.every((w) => hay.includes(w));
+  });
+}
+
 export type FilterResult = { kept: LeadDraft[]; dropped: number };
 
 export function applySearchFilters(drafts: LeadDraft[], s: SearchFilters): FilterResult {

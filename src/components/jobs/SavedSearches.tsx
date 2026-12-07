@@ -7,9 +7,9 @@ import { apiFetch, ApiError } from "@/lib/api/client";
 import { useJobSearches, type JobSearchRow } from "@/hooks/useJobHunt";
 import { useConfirm } from "@/components/shared/ConfirmDialog";
 import {
-  EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_LABELS, JOB_SOURCES, JOB_SOURCE_LABELS, POSTING_LANGUAGES, POSTING_LANGUAGE_LABELS,
+  ADZUNA_COUNTRIES, ADZUNA_COUNTRY_LABELS, EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_LABELS, JOB_SOURCES, JOB_SOURCE_LABELS, POSTING_LANGUAGES, POSTING_LANGUAGE_LABELS,
   SEARCH_ROLES_MAX, SENIORITY_LEVELS, SENIORITY_LABELS, WEEKDAY_LABELS,
-  type EmploymentType, type JobSource, type PostingLanguage, type SearchFrequency, type SeniorityLevel,
+  type AdzunaCountry, type EmploymentType, type JobSource, type PostingLanguage, type SearchFrequency, type SeniorityLevel,
 } from "@/lib/jobs/constants";
 import { WEEKLY_MIN_AGE_DAYS } from "@/lib/jobs/filters";
 import { MAKE_IT_IN_GERMANY_SEARCH, linkedInSearchUrl, xingSearchUrl } from "@/lib/jobs/searchLinks";
@@ -29,6 +29,7 @@ type Draft = {
   languages: PostingLanguage[];
   excludeAgencies: boolean;
   skilledOnly: boolean;
+  adzunaCountry: AdzunaCountry;
   frequency: SearchFrequency;
   weekday: number;
   excludeCompanies: string;
@@ -39,7 +40,7 @@ type Draft = {
 const EMPTY: Draft = {
   name: "", keywords: "", roles: "", location: "", radiusKm: 25, remote: false, sources: ["ba", "adzuna"],
   maxAgeDays: 3, employmentTypes: [], seniority: [], languages: [], excludeAgencies: false, skilledOnly: false,
-  frequency: "daily", weekday: 1, excludeCompanies: "", extensionUrls: "", active: true,
+  adzunaCountry: "de", frequency: "daily", weekday: 1, excludeCompanies: "", extensionUrls: "", active: true,
 };
 
 function toDraft(row: JobSearchRow): Draft {
@@ -57,6 +58,7 @@ function toDraft(row: JobSearchRow): Draft {
     languages: (row.languages ?? []) as PostingLanguage[],
     excludeAgencies: row.excludeAgencies === true,
     skilledOnly: row.skilledOnly === true,
+    adzunaCountry: (ADZUNA_COUNTRIES as readonly string[]).includes(row.adzunaCountry ?? "") ? (row.adzunaCountry as AdzunaCountry) : "de",
     frequency: row.frequency === "weekly" ? "weekly" : "daily",
     weekday: row.weekday ?? 1,
     excludeCompanies: row.excludeCompanies.join(", "),
@@ -321,6 +323,17 @@ function SearchForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d:
           ))}
         </div>
       </fieldset>
+
+      {d.sources.includes("adzuna") && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor={`${id}-country`} className="font-medium">Adzuna country</label>
+          <select id={`${id}-country`} className="rounded-md border px-2 py-1.5 text-sm" value={d.adzunaCountry}
+            onChange={(e) => set("adzunaCountry", e.target.value as AdzunaCountry)}>
+            {ADZUNA_COUNTRIES.map((c) => <option key={c} value={c}>{ADZUNA_COUNTRY_LABELS[c]}</option>)}
+          </select>
+          <span className="text-muted text-xs">The Bundesagentur and Arbeitnow cover Germany only.</span>
+        </div>
+      )}
 
       <label className="inline-flex items-center gap-2 text-sm">
         <input type="checkbox" checked={d.remote} onChange={(e) => set("remote", e.target.checked)} />

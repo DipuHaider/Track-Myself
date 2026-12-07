@@ -17,6 +17,7 @@ export type JobSearchRow = {
   languages?: string[];
   excludeAgencies?: boolean;
   skilledOnly?: boolean;
+  adzunaCountry?: string;
   frequency?: "daily" | "weekly";
   weekday?: number;
   location: string;

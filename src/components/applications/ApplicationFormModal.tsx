@@ -22,6 +22,9 @@ import SubmissionMethodPicker from "@/components/applications/SubmissionMethodPi
 import type { Application, ApplicationContact, SalaryExpectation } from "@/types/application";
 import { formatLocation, splitLocation } from "@/lib/applicationLocation";
 import { isWarmLead, normaliseCompany, roleKey } from "@/lib/applicationFlags";
+import { useJobHuntSettings } from "@/hooks/useJobHunt";
+import { parsePastedPosting } from "@/lib/jobs/pastedPosting";
+import type { ImportedJob } from "@/lib/jobs/urlImport";
 import {
   SALARY_TYPES, SALARY_TYPE_LABELS, editableAmount, formatSalary, hasSalaryAmount, isValidAmount, isValidRange,
   parseAmount, type SalaryType,
@@ -354,6 +357,55 @@ export default function ApplicationFormModal({
         roleKey(a.companyName, a.jobTitle) === key,
     );
   }, [applications, form.companyName, form.jobTitle, application]);
+
+  const { allowed: importAllowed } = useJobHuntSettings();
+  const [importing, setImporting] = useState(false);
+
+  /* Fills only empty fields, so nothing the person already typed is lost. */
+  const fillEmpty = (found: { jobTitle?: string; companyName?: string; location?: string; jobDescription?: string; platform?: string; deadline?: string | null; jobPostUrl?: string }) => {
+    const place = found.location ? splitLocation(found.location) : null;
+    setForm((f) => ({
+      ...f,
+      jobTitle: f.jobTitle.trim() ? f.jobTitle : found.jobTitle ?? "",
+      companyName: f.companyName.trim() ? f.companyName : found.companyName ?? "",
+      city: f.city.trim() || !place ? f.city : place.city,
+      country: f.country.trim() || !place ? f.country : place.country,
+      jobDescription: f.jobDescription.trim() ? f.jobDescription : found.jobDescription ?? "",
+      platform: f.platform || !found.platform || !(PLATFORMS as readonly string[]).includes(found.platform) ? f.platform : found.platform,
+      deadline: f.deadline || !found.deadline ? f.deadline : found.deadline.slice(0, 10),
+      jobPostUrls: f.jobPostUrls[0]?.trim() || !found.jobPostUrl ? f.jobPostUrls : [found.jobPostUrl, ...f.jobPostUrls.slice(1)],
+    }));
+  };
+
+  const importFromLink = async () => {
+    const url = form.jobPostUrls[0]?.trim();
+    if (!url) {
+      toast.error("Paste the job link first.");
+      return;
+    }
+    setImporting(true);
+    try {
+      const job = await apiFetch<ImportedJob>("/api/applications/import-url", { method: "POST", json: { url } });
+      fillEmpty(job);
+      toast.success(job.source === "json-ld"
+        ? "Filled the empty fields from the posting. Check them before saving."
+        : "Only the page title was readable; fill in the rest by hand.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not read that page.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const fillFromDescription = () => {
+    const found = parsePastedPosting(form.jobDescription);
+    if (!found.jobTitle && !found.companyName && !found.location) {
+      toast.error("No title, company or place stated plainly in the text; fill them in by hand.");
+      return;
+    }
+    fillEmpty(found);
+    toast.success("Filled the empty fields from the pasted text. Check them before saving.");
+  };
 
   const set =
     (field: keyof FormData) =>
@@ -1235,6 +1287,17 @@ export default function ApplicationFormModal({
                     value={url}
                     onChange={(e) => setJobPostUrl(i, e.target.value)}
                   />
+                  {i === 0 && importAllowed && (
+                    <button
+                      type="button"
+                      onClick={importFromLink}
+                      disabled={importing || !url.trim()}
+                      title="Read the posting and fill the empty fields"
+                      className="btn-secondary shrink-0 rounded-md px-2.5 py-2 text-xs disabled:opacity-40"
+                    >
+                      {importing ? "Reading…" : "Import"}
+                    </button>
+                  )}
                   {i === 0 ? (
                     <button
                       type="button"
@@ -1275,11 +1338,18 @@ export default function ApplicationFormModal({
                   value={form.jobDescription}
                   onChange={set("jobDescription")}
                 />
-                <p className="text-muted mt-1 text-[11px]">
-                  {form.jobDescription.trim()
-                    ? form.jobDescription.length.toLocaleString() + " characters"
-                    : "Optional, but tailoring is much better with it."}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted text-[11px]">
+                    {form.jobDescription.trim()
+                      ? form.jobDescription.length.toLocaleString() + " characters"
+                      : "Optional, but tailoring is much better with it."}
+                  </p>
+                  {importAllowed && form.jobDescription.trim().length > 20 && (!form.companyName.trim() || !form.jobTitle.trim()) && (
+                    <button type="button" onClick={fillFromDescription} className="text-primary text-[11px] hover:underline">
+                      Fill company, title and place from this text
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </Field>

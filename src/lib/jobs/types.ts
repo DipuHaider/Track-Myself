@@ -1,4 +1,4 @@
-import type { EmploymentType, LeadSource } from "@/lib/jobs/constants";
+import type { AdzunaCountry, EmploymentType, LeadSource } from "@/lib/jobs/constants";
 
 export type SearchQuery = {
   keywords: string;
@@ -8,6 +8,7 @@ export type SearchQuery = {
   remote: boolean;
   excludeAgencies?: boolean;
   employmentTypes?: EmploymentType[];
+  adzunaCountry?: AdzunaCountry;
 };
 
 export type RawLead = {

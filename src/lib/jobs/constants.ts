@@ -1,11 +1,23 @@
-export const JOB_SOURCES = ["ba", "adzuna", "extension"] as const;
+export const JOB_SOURCES = ["ba", "adzuna", "arbeitnow", "extension"] as const;
 export type JobSource = (typeof JOB_SOURCES)[number];
 
 export const JOB_SOURCE_LABELS: Record<JobSource, string> = {
-  ba: "Bundesagentur für Arbeit",
+  ba: "Bundesagentur für Arbeit (also Make it in Germany)",
   adzuna: "Adzuna",
+  arbeitnow: "Arbeitnow (English-friendly, Germany)",
   extension: "Browser extension (LinkedIn, XING, StepStone)",
 };
+
+export const ADZUNA_COUNTRIES = ["de", "at", "ch", "nl", "be", "gb", "fr", "es", "it", "pl", "us", "ca", "au"] as const;
+export type AdzunaCountry = (typeof ADZUNA_COUNTRIES)[number];
+export const ADZUNA_COUNTRY_LABELS: Record<AdzunaCountry, string> = {
+  de: "Germany", at: "Austria", ch: "Switzerland", nl: "Netherlands", be: "Belgium", gb: "United Kingdom",
+  fr: "France", es: "Spain", it: "Italy", pl: "Poland", us: "United States", ca: "Canada", au: "Australia",
+};
+
+export const COMPANY_BOARD_PROVIDERS = ["greenhouse", "lever"] as const;
+export type CompanyBoardProvider = (typeof COMPANY_BOARD_PROVIDERS)[number];
+export const COMPANY_BOARDS_MAX = 20;
 
 export const EMPLOYMENT_TYPES = ["fulltime", "parttime", "minijob"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
@@ -34,7 +46,9 @@ export const WEEKDAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thur
 
 export const SEARCH_ROLES_MAX = 2;
 
-export const LEAD_SOURCES =["ba", "adzuna", "linkedin", "xing", "stepstone", "indeed", "manual", "email-alert"] as const;
+export const LEAD_SOURCES = [
+  "ba", "adzuna", "arbeitnow", "greenhouse", "lever", "linkedin", "xing", "stepstone", "indeed", "manual", "email-alert",
+] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
 export const LEAD_STATUSES = [

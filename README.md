@@ -134,7 +134,9 @@ it with interview rounds and a progress timeline.
 
 | Area | Behaviour |
 |---|---|
-| Status | Eleven values in `APPLICATION_STATUSES`. Wishlist and Not Completed are *not applied*; both join Submitted and No Response in the 45-day ghost check. |
+| Status | Twelve values in `APPLICATION_STATUSES` (incl. Withdrawn), shown in two levels. Wishlist and Not Completed are *not applied*; both join Submitted and No Response in the 45-day ghost check. |
+| Duplicates | One rule (`findDuplicateOf()` in `src/lib/applicationFlags.ts`) for the list badges, the live form warning and the save-time 409: same posting id (any job link) or same company and title after removing legal suffixes. |
+| Prefill (job hunt accounts) | **Import** beside the job link reads the page's schema.org JobPosting (`src/lib/jobs/urlImport.ts`; LinkedIn and XING go through the extension), and "Fill company, title and place from this text" reads a pasted ad's labels or copied header (`pastedPosting.ts`). Both fill empty fields only; nothing is saved until the person saves. |
 | Interviews | Any number of rounds (stage, date, status, feedback, notes) at `/api/applications/[id]/interviews`. Upcoming rounds feed notifications and triage. |
 | Location, salary, expectation, contacts, applied-through, documents provided, job links | Unchanged from before: see `src/lib/applicationLocation.ts`, `src/lib/salary.ts`, `src/lib/salaryExpectation.ts`. |
 | Rejection feedback / warm leads, offer outcome, follow-up date | Recorded on the application; warm leads get a filter and a hint on new applications to the same company. |
@@ -277,7 +279,10 @@ on **Settings → Job hunt for premium accounts** (`canUseJobHunt()` in `src/lib
 2. **Scheduled search** (`/api/cron/job-hunt`, 05:00 UTC): daily searches run every morning,
    weekly ones on their weekday (looking back at least 7 days); accounts are served least recently
    served first. Each search queries the Bundesagentur für Arbeit Jobsuche API and Adzuna
-   (`src/lib/jobs/sources/`), once per title. Results outside the age window or the filters are
+   (`src/lib/jobs/sources/`), once per title, plus Arbeitnow (English-friendly jobs in Germany,
+   filtered locally) when chosen; Adzuna can search another country per search. Company career
+   boards on Greenhouse or Lever (Settings → Job hunt, up to 20) are read once per run and their
+   roles kept when the title matches an active search. Results outside the age window or the filters are
    dropped, the platform is taken from the apply link (a BA hit that applies on stepstone.de
    counts as StepStone), the same job from several sources is merged, and jobs already tracked as
    applications are skipped. Up to five new BA leads per search are checked on Make it in Germany;

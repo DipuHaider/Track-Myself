@@ -9,7 +9,10 @@ import { Switch } from "@/components/shared/A11ySettingsBody";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { useJobHuntSettings } from "@/hooks/useJobHunt";
 import { TARGET_LABELS } from "@/components/jobs/TargetProgress";
-import { AUTO_PREPARE_MAX, SCREENING_MAX, TARGET_MAX, TARGET_PLATFORMS, type ApplicantFacts, type JobHuntView } from "@/lib/jobs/settings";
+import {
+  AUTO_PREPARE_MAX, SCREENING_MAX, TARGET_MAX, TARGET_PLATFORMS, boardSlug, type ApplicantFacts, type JobHuntView,
+} from "@/lib/jobs/settings";
+import { COMPANY_BOARDS_MAX } from "@/lib/jobs/constants";
 
 const APPLICANT_FIELDS: { key: keyof ApplicantFacts; label: string; placeholder: string; autoComplete?: string }[] = [
   { key: "phone", label: "Phone", placeholder: "+49 …", autoComplete: "tel" },
@@ -58,6 +61,9 @@ function JobHuntForm({ settings, onSaved }: { settings: JobHuntView; onSaved: (s
           reportEmail: s.reportEmail,
           applicant: s.applicant,
           screeningAnswers: s.screeningAnswers.filter((a) => a.question.trim() && a.answer.trim()),
+          companyBoards: s.companyBoards
+            .map((b) => ({ ...b, slug: boardSlug(b.slug) }))
+            .filter((b) => b.slug),
         },
       });
       onSaved(res.settings);
@@ -136,6 +142,49 @@ function JobHuntForm({ settings, onSaved }: { settings: JobHuntView; onSaved: (s
           </div>
           <Switch label="Email the daily report" on={s.reportEmail} onChange={() => setS({ ...s, reportEmail: !s.reportEmail })} />
         </div>
+      </section>
+
+      <section className="surface rounded-xl border p-5">
+        <h3 className="mb-1 font-semibold">Company career boards</h3>
+        <p className="text-muted mb-4 text-sm">
+          Companies you want to work for that post their jobs on Greenhouse or Lever. Their open roles are checked with each
+          search and kept when the title matches one of your saved searches. Paste the board link
+          (boards.greenhouse.io/<i>name</i> or jobs.lever.co/<i>name</i>) or just the name.
+        </p>
+        <ul className="space-y-2">
+          {s.companyBoards.map((b, i) => (
+            <li key={i} className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]">
+              <label className="sr-only" htmlFor={`${id}-bp-${i}`}>Provider {i + 1}</label>
+              <select id={`${id}-bp-${i}`} className="rounded-md border px-2 py-2 text-sm" value={b.provider}
+                onChange={(e) => setS({ ...s, companyBoards: s.companyBoards.map((x, j) => (j === i ? { ...x, provider: e.target.value === "lever" ? "lever" : "greenhouse" } : x)) })}>
+                <option value="greenhouse">Greenhouse</option>
+                <option value="lever">Lever</option>
+              </select>
+              <label className="sr-only" htmlFor={`${id}-bs-${i}`}>Board {i + 1}</label>
+              <input id={`${id}-bs-${i}`} className="rounded-md border px-3 py-2 text-sm" placeholder="n26 or https://boards.greenhouse.io/n26"
+                value={b.slug} maxLength={200}
+                onChange={(e) => {
+                  const slug = e.target.value;
+                  const provider = /lever\.co/i.test(slug) ? "lever" : /greenhouse\.io/i.test(slug) ? "greenhouse" : b.provider;
+                  setS({ ...s, companyBoards: s.companyBoards.map((x, j) => (j === i ? { ...x, slug, provider } : x)) });
+                }} />
+              <label className="sr-only" htmlFor={`${id}-bl-${i}`}>Company name {i + 1}</label>
+              <input id={`${id}-bl-${i}`} className="rounded-md border px-3 py-2 text-sm" placeholder="Company name (optional)"
+                value={b.label} maxLength={80}
+                onChange={(e) => setS({ ...s, companyBoards: s.companyBoards.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
+              <button type="button" aria-label={`Remove board ${i + 1}`} className="btn-secondary rounded-md px-3 py-2"
+                onClick={() => setS({ ...s, companyBoards: s.companyBoards.filter((_, j) => j !== i) })}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        {s.companyBoards.length < COMPANY_BOARDS_MAX && (
+          <button type="button" className="btn-secondary mt-3 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm"
+            onClick={() => setS({ ...s, companyBoards: [...s.companyBoards, { provider: "greenhouse", slug: "", label: "" }] })}>
+            <Plus size={14} aria-hidden="true" /> Add a company board
+          </button>
+        )}
       </section>
 
       <section className="surface rounded-xl border p-5">

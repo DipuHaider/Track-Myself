@@ -180,8 +180,9 @@ BYOK keys: AES-256-GCM under `AI_KEY_SECRET`; OpenAI-compatible base URLs pass
 
 Gate: `requireJobHuntAuth()` (`access.ts`) = `requireActiveAuth` + `canUseJobHunt(role, plan, features.jobHunt)`.
 
-- Sources: `sources/ba.ts` (Bundesagentur Jobsuche, v6 search + v4 detail, public client id),
-  `sources/adzuna.ts` (needs `ADZUNA_APP_ID/KEY`). `normalise.ts` → `LeadDraft`, `ingest.ts` is the
+- Sources: `sources/ba.ts` (Bundesagentur Jobsuche, v6 search + v4 detail, public client id; Make it in
+  Germany link check), `sources/adzuna.ts` (needs `ADZUNA_APP_ID/KEY`; country per search),
+  `sources/arbeitnow.ts`, `sources/companyBoards.ts` (Greenhouse/Lever, `jobHunt.companyBoards`). `normalise.ts` → `LeadDraft`, `ingest.ts` is the
   single dedupe/score/upsert path for the cron, extension harvest and `/api/v1/leads`.
 - `hunt.ts` `runHuntForUser`, `daily.ts` `runDailyJobHunt` (cron), `autoPrepare.ts`, `prepare.ts`
   `prepareLead` (application + tailored CV + letter + gap check, all through the AI gateway),
@@ -190,7 +191,8 @@ Gate: `requireJobHuntAuth()` (`access.ts`) = `requireActiveAuth` + `canUseJobHun
   `webhooks.ts` + `events.ts` (signed outbound events), `insights.ts`.
 - Routes: `/api/user/job-hunt` (+`/refresh`, `/report`, `/webhook`), `/api/user/job-searches`,
   `/api/user/leads` (+`/summary`, `/bulk`, `/[id]`, `/[id]/prepare`), `/api/user/api-tokens`,
-  `/api/extension/leads` (+`/[id]/kit`, `/[id]/submitted`), `/api/cron/job-hunt`.
+  `/api/extension/leads` (+`/[id]/kit`, `/[id]/submitted`, `/missing`, `/enrich`), `/api/extension/searches`,
+  `/api/applications/import-url` (JSON-LD import, `urlImport.ts`), `/api/cron/job-hunt`.
 - Automation API `/api/v1/*`: Bearer personal access token (`authenticateToken(req, scope)` in
   `src/lib/apiTokens.ts`), re-checks status and entitlement per call. **Never add approve or
   submit to it, and nothing may click Submit on a job site.**
